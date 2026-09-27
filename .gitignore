@@ -1,0 +1,41 @@
+# Dependencies and generated production files
+node_modules/
+dist/
+dist-ssr/
+coverage/
+*.tsbuildinfo
+.vite/
+
+# Local backups, browser profiles, screenshots and delivery archives
+.backups/
+.local-checks/
+*.zip
+
+# Environment variables and credentials (keep only sanitized examples)
+.env
+.env.*
+!.env.example
+!.env.*.example
+*.pem
+*.key
+*.p12
+*.pfx
+*.ppk
+.npmrc
+.netrc
+WinSCP.ini
+winscp.ini
+
+# Logs and temporary files
+*.log
+*.tmp
+*.swp
+*.swo
+*~
+
+# Local editor / OS settings
+.vscode/
+.idea/
+.DS_Store
+Thumbs.db
+Desktop.ini
