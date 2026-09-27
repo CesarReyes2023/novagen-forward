@@ -5,6 +5,7 @@ dist-ssr/
 coverage/
 *.tsbuildinfo
 .vite/
+.vercel/
 
 # Local backups, browser profiles, screenshots and delivery archives
 .backups/
