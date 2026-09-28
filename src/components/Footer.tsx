@@ -28,7 +28,9 @@ export default function Footer() {
             Email
           </a>
           <p>Twitter</p>
-          <p>LinkedIn</p>
+          <a href="https://www.linkedin.com/company/novagen-forward/">
+            LinkedIn
+          </a>
         </div>
       </div>
 
