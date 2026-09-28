@@ -1,6 +1,9 @@
 import { useEffect, useRef } from 'react'
+import type { CosmicMotionDetail } from '../hooks/useCosmicMotion'
+import { createConstellationScene } from './constellationScene'
 
 const TAU = Math.PI * 2
+const smooth = (value: number) => value * value * (3 - 2 * value)
 
 export default function BlackHole() {
   const canvasRef = useRef<HTMLCanvasElement>(null)
@@ -20,6 +23,12 @@ export default function BlackHole() {
     let speed = 0.055
     let progress = 0
     let targetProgress = 0
+    let approach = 0
+    let targetApproach = 0
+    let constellation = 0
+    let targetConstellation = 0
+    let ventureProgress = 0
+    let targetVentureProgress = 0
     let scrollDepth = 0
     let targetDepth = 0
     let drift = 0
@@ -108,6 +117,7 @@ export default function BlackHole() {
       size: 0.3 + Math.random() * 1.2,
       warm: Math.random() > 0.93,
     }))
+    const drawConstellation = createConstellationScene(glow)
     // This halo only changes scale and position; rasterize its gradient once.
     const horizon = document.createElement('canvas')
     horizon.width = horizon.height = 512
@@ -131,14 +141,16 @@ export default function BlackHole() {
       horizonBrush.fillRect(0, 0, 512, 512)
     }
 
-    const draw = () => {
+    const drawBlackHole = () => {
       const unit = Math.min(width, height)
       const field = Math.hypot(width, height) * 0.64
       const cx = width * (0.56 - progress * 0.04) + cameraX * unit * 0.14
       const cy = height * 0.47 + cameraY * unit * 0.14
-      const immersion = progress * progress * (3 - 2 * progress)
-      const core = unit * (0.075 + immersion * 0.055)
-      const zoom = 1 + immersion * 0.85
+      const immersion = smooth(progress)
+      const entry = motion.matches ? 0 : smooth(approach)
+      const core =
+        unit * (0.075 + immersion * 0.055) + field * entry * entry * 0.85
+      const zoom = 1 + immersion * 0.85 + entry * 2
       const bend = unit * 0.045
       const rotation = time * 0.035 + scrollDepth * 0.12
       const tailDepth =
@@ -162,7 +174,7 @@ export default function BlackHole() {
       const haze = context.createRadialGradient(
         cx,
         cy,
-        core,
+        Math.min(core, field * 0.9),
         cx,
         cy,
         field * 1.15,
@@ -372,6 +384,36 @@ export default function BlackHole() {
       context.fillRect(0, 0, width, height)
     }
 
+    const draw = () => {
+      const blend = motion.matches
+        ? constellation >= 0.5
+          ? 1
+          : 0
+        : smooth(constellation)
+      if (blend < 0.999) {
+        drawBlackHole()
+        // Darkness at the horizon bridges the two scenes without a bright flash.
+        const darkness = motion.matches
+          ? 0
+          : smooth(Math.max(0, (approach - 0.65) / 0.35))
+        if (darkness > 0.001) {
+          context.fillStyle = `rgba(0, 0, 0, ${darkness * 0.94})`
+          context.fillRect(0, 0, width, height)
+        }
+      }
+      if (blend > 0)
+        drawConstellation(context, {
+          width,
+          height,
+          time: motion.matches ? 0 : time,
+          pointerX: motion.matches ? 0 : cameraX,
+          pointerY: motion.matches ? 0 : cameraY,
+          progress: motion.matches ? 0 : ventureProgress,
+          opacity: blend >= 0.999 ? 1 : blend,
+          quality,
+        })
+    }
+
     const tick = (now: number) => {
       const delta = previous ? Math.min((now - previous) / 1000, 0.05) : 0
       // Ambient drift needs fewer frames; interaction keeps full responsiveness.
@@ -387,6 +429,9 @@ export default function BlackHole() {
       const depthStep = (targetDepth - scrollDepth) * (1 - Math.exp(-delta * 6))
       scrollDepth += depthStep
       progress += (targetProgress - progress) * easing
+      approach += (targetApproach - approach) * easing
+      constellation += (targetConstellation - constellation) * easing
+      ventureProgress += (targetVentureProgress - ventureProgress) * easing
       speed = 0.025 + (delta > 0 ? depthStep / delta : 0)
       cameraX += (pointerX - cameraX) * easing
       cameraY += (pointerY - cameraY) * easing
@@ -437,12 +482,24 @@ export default function BlackHole() {
       if (visible && !document.hidden && motion.matches) draw()
     }
     const onMotion = (event: Event) => {
-      if (motion.matches) return
-      const detail = (
-        event as CustomEvent<{ progress: number; distance: number }>
-      ).detail
+      const detail = (event as CustomEvent<CosmicMotionDetail>).detail
       targetProgress = Math.max(0, Math.min(1, detail.progress))
       targetDepth = Math.max(0, detail.distance) * 1.4
+      targetApproach = detail.approach
+      targetConstellation = detail.constellation
+      targetVentureProgress = detail.ventureProgress
+      if (motion.matches) {
+        const changed = constellation >= 0.5 !== targetConstellation >= 0.5
+        constellation = targetConstellation
+        if (
+          changed &&
+          visible &&
+          !document.hidden &&
+          !document.documentElement.hasAttribute('data-menu-open')
+        )
+          draw()
+        return
+      }
       activeUntil = performance.now() + 1400
     }
     const move = (event: PointerEvent) => {
