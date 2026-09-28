@@ -1,6 +1,6 @@
 import { useEffect, useRef } from 'react'
 import type { CosmicMotionDetail } from '../hooks/useCosmicMotion'
-import { createConstellationScene } from './constellationScene'
+import { createSolarSystemScene } from './solarSystemScene'
 
 const TAU = Math.PI * 2
 const smooth = (value: number) => value * value * (3 - 2 * value)
@@ -117,7 +117,7 @@ export default function BlackHole() {
       size: 0.3 + Math.random() * 1.2,
       warm: Math.random() > 0.93,
     }))
-    const drawConstellation = createConstellationScene(glow)
+    let solarSystem: ReturnType<typeof createSolarSystemScene> | null = null
     // This halo only changes scale and position; rasterize its gradient once.
     const horizon = document.createElement('canvas')
     horizon.width = horizon.height = 512
@@ -401,8 +401,11 @@ export default function BlackHole() {
           context.fillRect(0, 0, width, height)
         }
       }
-      if (blend > 0)
-        drawConstellation(context, {
+      if (blend > 0) {
+        solarSystem ??= createSolarSystemScene(glow)
+        if (canvas.dataset.renderer !== solarSystem.mode)
+          canvas.dataset.renderer = solarSystem.mode
+        solarSystem.render(context, {
           width,
           height,
           time: motion.matches ? 0 : time,
@@ -412,6 +415,7 @@ export default function BlackHole() {
           opacity: blend >= 0.999 ? 1 : blend,
           quality,
         })
+      }
     }
 
     const tick = (now: number) => {
@@ -532,6 +536,7 @@ export default function BlackHole() {
     window.addEventListener('pointermove', move, { passive: true })
     document.documentElement.addEventListener('pointerleave', leave)
     return () => {
+      solarSystem?.dispose()
       cancelAnimationFrame(frame)
       observer.disconnect()
       resizeObserver.disconnect()
