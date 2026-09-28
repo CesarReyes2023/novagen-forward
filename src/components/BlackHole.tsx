@@ -43,7 +43,7 @@ export default function BlackHole() {
     let activeUntil = 0
     const head = { x: 0, y: 0 }
     const tail = { x: 0, y: 0 }
-    const dust = Array.from({ length: 240 }, () => ({
+    const dust = Array.from({ length: 160 }, () => ({
       x: Math.random(),
       y: Math.random(),
       depth: 0.2 + Math.random() * 0.8,
@@ -52,7 +52,7 @@ export default function BlackHole() {
       const path = new Path2D()
       for (let step = 0; step <= 72; step++) {
         const radius = 0.1 + (step / 72) * 1.4
-        const angle = (index / 12) * TAU - Math.log(1 + radius * 12) * 2.2
+        const angle = (index / 12) * TAU - Math.log(1 + radius * 12) * 2.8
         const x = Math.cos(angle) * radius
         const y = Math.sin(angle) * radius
         if (step === 0) path.moveTo(x, y)
@@ -60,6 +60,29 @@ export default function BlackHole() {
       }
       return path
     })
+    // Rasterize all spiral strokes once instead of tessellating wide paths
+    // across the entire viewport on every frame.
+    const vortex = document.createElement('canvas')
+    vortex.width = vortex.height = 1280
+    const vortexBrush = vortex.getContext('2d')
+    if (vortexBrush) {
+      const scale = vortex.width / 3.2
+      vortexBrush.translate(vortex.width / 2, vortex.height / 2)
+      vortexBrush.scale(scale, scale)
+      vortexBrush.globalCompositeOperation = 'lighter'
+      for (let index = 0; index < currents.length; index++) {
+        const strength = index % 3 === 0 ? 1 : 0.65
+        for (const [lineWidth, color] of [
+          [0.032, `rgba(103, 106, 158, ${strength * 0.12})`],
+          [0.008, `rgba(135, 169, 204, ${strength * 0.28})`],
+          [0.0025, `rgba(211, 226, 240, ${strength * 0.48})`],
+        ] as const) {
+          vortexBrush.lineWidth = lineWidth
+          vortexBrush.strokeStyle = color
+          vortexBrush.stroke(currents[index])
+        }
+      }
+    }
     // Small reusable cloud texture: no full-screen blur or per-frame noise.
     const nebula = document.createElement('canvas')
     nebula.width = nebula.height = 256
@@ -82,7 +105,7 @@ export default function BlackHole() {
       }
     }
     // Geometry and glow textures are built once, then transformed by the camera.
-    const filaments = Array.from({ length: 42 }, (_, ring) => {
+    const filaments = Array.from({ length: 20 }, (_, ring) => {
       const path = new Path2D()
       for (let segment = 0; segment <= 96; segment++) {
         const angle = (segment / 96) * TAU
@@ -110,7 +133,7 @@ export default function BlackHole() {
       brush.fillStyle = gradient
       brush.fillRect(0, 0, 64, 64)
     }
-    const particles = Array.from({ length: 680 }, () => ({
+    const particles = Array.from({ length: 420 }, () => ({
       angle: Math.random() * TAU,
       depth: Math.random(),
       radius: 0.65 + Math.random() * 1.9,
@@ -152,7 +175,7 @@ export default function BlackHole() {
         unit * (0.075 + immersion * 0.055) + field * entry * entry * 0.85
       const zoom = 1 + immersion * 0.85 + entry * 2
       const bend = unit * 0.045
-      const rotation = time * 0.075 + scrollDepth * 0.32
+      const rotation = time * 0.095 + scrollDepth * 0.48
       const tailDepth =
         Math.sign(speed) * (0.006 + Math.min(Math.abs(speed), 2) * 0.035)
       const project = (
@@ -163,7 +186,7 @@ export default function BlackHole() {
       ) => {
         const perspective = 1 / (0.12 + depth * 3.8)
         const r = core + field * 0.3 * radius * perspective * zoom
-        const twist = angle + depth * (3.8 + immersion * 1.2) + rotation
+        const twist = angle + depth * (5.2 + immersion * 1.6) + rotation
         output.x =
           cx +
           Math.cos(twist) * r +
@@ -187,7 +210,7 @@ export default function BlackHole() {
       context.fillRect(0, 0, width, height)
       context.globalCompositeOperation = 'lighter'
 
-      for (let layer = 0; layer < 2; layer++) {
+      for (let layer = 0; layer < 1; layer++) {
         context.save()
         context.translate(cx, cy)
         context.rotate(
@@ -229,26 +252,20 @@ export default function BlackHole() {
 
       context.save()
       context.translate(cx, cy)
-      context.scale(field, field * 0.92)
       context.rotate(rotation)
-      for (let index = 0; index < currents.length; index++) {
-        if (quality < 0.8 && index % 2) continue
-        const strength =
-          0.09 + (Math.sin(time * 0.32 + index * 1.8) + 1) * 0.035
-        context.strokeStyle = `rgba(105, 111, 160, ${strength * 0.55})`
-        context.lineWidth = (20 + immersion * 10) / field
-        context.stroke(currents[index])
-        context.strokeStyle = `rgba(123, 150, 184, ${strength})`
-        context.lineWidth = 5 / field
-        context.stroke(currents[index])
-        context.strokeStyle = `rgba(184, 207, 224, ${strength * 1.6})`
-        context.lineWidth = 0.7 / field
-        context.stroke(currents[index])
-      }
+      context.scale(1, 0.92)
+      const vortexSize = field * (3.2 + immersion * 0.35)
+      context.drawImage(
+        vortex,
+        -vortexSize / 2,
+        -vortexSize / 2,
+        vortexSize,
+        vortexSize,
+      )
       context.restore()
 
       // Broken, irregular filaments expand past the camera in continuous depth.
-      const ringCount = Math.round((width < 700 ? 24 : 36) * quality)
+      const ringCount = Math.round((width < 700 ? 12 : 20) * quality)
       for (let ring = ringCount - 1; ring >= 0; ring--) {
         const depth = (((ring / ringCount - travel * 0.32) % 1) + 1) % 1
         const fade = Math.min(1, depth * 9) * Math.min(1, (1 - depth) * 7)
@@ -259,7 +276,7 @@ export default function BlackHole() {
           cy,
         )
         context.scale(radius, radius * 0.86)
-        context.rotate(depth * (3.8 + immersion * 1.2) + rotation)
+        context.rotate(depth * (5.2 + immersion * 1.6) + rotation)
         context.strokeStyle = `rgba(97, 112, 160, ${fade * 0.075})`
         context.lineWidth = 5 / radius
         context.stroke(filaments[ring])
@@ -269,7 +286,7 @@ export default function BlackHole() {
         context.restore()
       }
 
-      const count = Math.round((width < 700 ? 300 : particles.length) * quality)
+      const count = Math.round((width < 700 ? 200 : particles.length) * quality)
       for (let index = 0; index < count; index++) {
         const particle = particles[index]
         const depth = (((particle.depth - travel) % 1) + 1) % 1
@@ -320,7 +337,7 @@ export default function BlackHole() {
         context.beginPath()
         context.rect(-core * 5, front ? 0 : -core * 5, core * 10, core * 5)
         context.clip()
-        const layers = Math.round((width < 700 ? 14 : 22) * quality)
+        const layers = Math.round((width < 700 ? 9 : 14) * quality)
         for (let layer = 0; layer < layers; layer++) {
           const radius = core * (1.15 + (layer / layers) * 3.6)
           const orbit =
@@ -422,6 +439,11 @@ export default function BlackHole() {
     }
 
     const tick = (now: number) => {
+      if (motion.matches) {
+        draw()
+        return
+      }
+      const frameInterval = previous ? now - previous : 0
       const delta = previous ? Math.min((now - previous) / 1000, 0.05) : 0
       // Ambient drift needs fewer frames; interaction keeps full responsiveness.
       const fps = now < activeUntil ? 60 : 30
@@ -448,9 +470,12 @@ export default function BlackHole() {
       const started = performance.now()
       draw()
       renderCost += (performance.now() - started - renderCost) * 0.05
+      // Include delayed frames: CPU submission time alone misses GPU pressure.
       slowFrames =
-        renderCost > 10 ? slowFrames + 1 : Math.max(0, slowFrames - 2)
-      if (slowFrames > 60 && quality > 0.6) {
+        renderCost > 10 || frameInterval > (1000 / fps) * 1.8
+          ? slowFrames + 1
+          : Math.max(0, slowFrames - 2)
+      if (slowFrames > 45 && quality > 0.6) {
         quality = Math.max(0.6, quality - 0.2)
         slowFrames = 0
         renderCost = 0
@@ -477,8 +502,8 @@ export default function BlackHole() {
         quality *
         Math.min(
           window.devicePixelRatio || 1,
-          width < 700 ? 1.25 : 1.5,
-          Math.sqrt(2_000_000 / (width * height)),
+          width < 700 ? 1 : 1.25,
+          Math.sqrt(1_000_000 / (width * height)),
         )
       const pixelWidth = Math.round(width * ratio)
       const pixelHeight = Math.round(height * ratio)
