@@ -52,7 +52,7 @@ export default function BlackHole() {
       const path = new Path2D()
       for (let step = 0; step <= 72; step++) {
         const radius = 0.1 + (step / 72) * 1.4
-        const angle = (index / 12) * TAU + Math.log(1 + radius * 5) * 0.65
+        const angle = (index / 12) * TAU - Math.log(1 + radius * 12) * 2.2
         const x = Math.cos(angle) * radius
         const y = Math.sin(angle) * radius
         if (step === 0) path.moveTo(x, y)
@@ -152,7 +152,7 @@ export default function BlackHole() {
         unit * (0.075 + immersion * 0.055) + field * entry * entry * 0.85
       const zoom = 1 + immersion * 0.85 + entry * 2
       const bend = unit * 0.045
-      const rotation = time * 0.035 + scrollDepth * 0.12
+      const rotation = time * 0.075 + scrollDepth * 0.32
       const tailDepth =
         Math.sign(speed) * (0.006 + Math.min(Math.abs(speed), 2) * 0.035)
       const project = (
@@ -163,7 +163,7 @@ export default function BlackHole() {
       ) => {
         const perspective = 1 / (0.12 + depth * 3.8)
         const r = core + field * 0.3 * radius * perspective * zoom
-        const twist = angle + depth * 1.65 + rotation
+        const twist = angle + depth * (3.8 + immersion * 1.2) + rotation
         output.x =
           cx +
           Math.cos(twist) * r +
@@ -230,15 +230,18 @@ export default function BlackHole() {
       context.save()
       context.translate(cx, cy)
       context.scale(field, field * 0.92)
-      context.rotate(time * 0.018 + scrollDepth * 0.08)
+      context.rotate(rotation)
       for (let index = 0; index < currents.length; index++) {
         if (quality < 0.8 && index % 2) continue
         const strength =
-          0.045 + (Math.sin(time * 0.32 + index * 1.8) + 1) * 0.02
-        context.strokeStyle = `rgba(93, 118, 145, ${strength})`
-        context.lineWidth = 7 / field
+          0.09 + (Math.sin(time * 0.32 + index * 1.8) + 1) * 0.035
+        context.strokeStyle = `rgba(105, 111, 160, ${strength * 0.55})`
+        context.lineWidth = (20 + immersion * 10) / field
         context.stroke(currents[index])
-        context.strokeStyle = `rgba(153, 176, 195, ${strength * 1.2})`
+        context.strokeStyle = `rgba(123, 150, 184, ${strength})`
+        context.lineWidth = 5 / field
+        context.stroke(currents[index])
+        context.strokeStyle = `rgba(184, 207, 224, ${strength * 1.6})`
         context.lineWidth = 0.7 / field
         context.stroke(currents[index])
       }
@@ -256,11 +259,11 @@ export default function BlackHole() {
           cy,
         )
         context.scale(radius, radius * 0.86)
-        context.rotate(depth * 1.65 + time * 0.035 + scrollDepth * 0.12)
-        context.strokeStyle = `rgba(77, 102, 135, ${fade * 0.035})`
+        context.rotate(depth * (3.8 + immersion * 1.2) + rotation)
+        context.strokeStyle = `rgba(97, 112, 160, ${fade * 0.075})`
         context.lineWidth = 5 / radius
         context.stroke(filaments[ring])
-        context.strokeStyle = `rgba(127, 155, 177, ${fade * 0.15})`
+        context.strokeStyle = `rgba(151, 178, 205, ${fade * 0.22})`
         context.lineWidth = 0.8 / radius
         context.stroke(filaments[ring])
         context.restore()
@@ -307,19 +310,19 @@ export default function BlackHole() {
         }
       }
 
-      // Differential rotation and asymmetric light suggest hot orbiting matter.
+      // Face-on rotating accretion funnel: we look along its axis into the throat.
       const disk = (front: boolean) => {
         context.save()
         context.translate(cx, cy)
-        context.rotate(-0.22 + Math.sin(time * 0.08) * 0.025)
-        context.scale(1, 0.32)
+        context.rotate(rotation)
+        context.scale(1, 0.86)
         // One half-plane clip serves every orbit in this half of the disk.
         context.beginPath()
         context.rect(-core * 5, front ? 0 : -core * 5, core * 10, core * 5)
         context.clip()
         const layers = Math.round((width < 700 ? 14 : 22) * quality)
         for (let layer = 0; layer < layers; layer++) {
-          const radius = core * (1.35 + (layer / layers) * 2.9)
+          const radius = core * (1.15 + (layer / layers) * 3.6)
           const orbit =
             time * (0.18 + (1 - layer / layers) * 0.3) +
             layer * 2.4 +
@@ -327,11 +330,11 @@ export default function BlackHole() {
           const start = front ? 0 : Math.PI
           context.beginPath()
           context.ellipse(0, 0, radius, radius, 0, start, start + Math.PI)
-          context.strokeStyle = `rgba(86, 151, 205, ${(1 - layer / layers) * 0.13})`
+          context.strokeStyle = `rgba(106, 136, 178, ${(1 - layer / layers) * 0.16})`
           context.lineWidth = core * 0.065
           context.stroke()
           context.beginPath()
-          context.arc(0, 0, radius, orbit, orbit + 0.65)
+          context.arc(0, 0, radius, orbit, orbit + 1.15)
           context.strokeStyle =
             layer % 5 === 0
               ? 'rgba(228, 189, 134, 0.3)'
