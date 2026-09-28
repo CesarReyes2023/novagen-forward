@@ -62,8 +62,20 @@ vec3 sky(vec3 rd) {
   vec2 cell=floor(uv*vec2(1100,550));
   vec2 local=fract(uv*vec2(1100,550))-0.5;
   float seed=hash(cell);
-  float stars=exp(-dot(local,local)*100.0)*step(0.976,seed)*(0.4+seed*0.6);
-  vec3 col=vec3(0.003,0.004,0.008)+vec3(0.7,0.77,0.82)*stars;
+  float stars=exp(-dot(local,local)*42.0)*step(0.935,seed);
+  vec3 starColor=mix(vec3(0.62,0.78,1.0),vec3(1.0,0.86,0.64),hash(cell+17.0));
+  vec3 col=vec3(0.003,0.004,0.008)+starColor*stars*1.8;
+  // Sparse bright foreground stars: soft halos and restrained diffraction spikes.
+  vec2 brightGrid=uv*vec2(240,120);
+  vec2 brightLocal=fract(brightGrid)-0.5;
+  float brightSeed=hash(floor(brightGrid)+43.0);
+  float core=exp(-dot(brightLocal,brightLocal)*180.0);
+  float halo=exp(-dot(brightLocal,brightLocal)*24.0)*0.14;
+  float rays=exp(-abs(brightLocal.x)*130.0-abs(brightLocal.y)*18.0)
+    +exp(-abs(brightLocal.y)*130.0-abs(brightLocal.x)*18.0);
+  float shimmer=0.85+0.15*sin(time*0.65+brightSeed*100.0);
+  col+=mix(vec3(0.7,0.83,1.0),vec3(1.0,0.89,0.7),brightSeed)
+    *(core*2.8+halo+rays*0.25)*step(0.975,brightSeed)*shimmer;
   // A distant spiral galaxy lives on the sky sphere, so it follows camera rotation.
   vec2 g=vec2(atan(rd.x,-rd.z)+0.45,asin(rd.y)-0.06);
   g=mat2(0.91,-0.41,0.41,0.91)*g;
@@ -72,8 +84,14 @@ vec3 sky(vec3 rd) {
   float arms=pow(0.5+0.5*cos(theta*3.0-log(r+0.045)*6.5),5.0);
   float dust=noise(vec3(g*32.0,2.0));
   float envelope=exp(-r*r*6.0);
-  col+=mix(vec3(0.075,0.059,0.09),vec3(0.18,0.14,0.10),exp(-r*7.0))*envelope*(0.18+arms*0.75)*(0.4+dust);
-  col+=vec3(0.38,0.28,0.16)*exp(-r*r*220.0);
+  col+=mix(vec3(0.22,0.16,0.30),vec3(0.48,0.34,0.20),exp(-r*7.0))*envelope*(0.22+arms*1.15)*(0.4+dust);
+  col+=vec3(0.9,0.66,0.36)*exp(-r*r*160.0);
+  // Dense stellar clusters follow the spiral arms without extra geometry.
+  vec2 clusterGrid=g*480.0;
+  vec2 clusterLocal=fract(clusterGrid)-0.5;
+  float cluster=exp(-dot(clusterLocal,clusterLocal)*38.0)
+    *step(0.86,hash(floor(clusterGrid)))*envelope*(0.15+arms);
+  col+=vec3(0.72,0.78,1.0)*cluster*1.1;
   return col;
 }
 void main() {
@@ -108,8 +126,8 @@ void main() {
       }
       vec3 base=surface(n,i);
       float rim=pow(1.0-max(dot(n,-rd),0.0),3.5);
-      col=base*(0.035+diffuse*shadow*1.12);
-      col+=vec3(0.12,0.25,0.32)*rim*max(dot(n,light)+0.22,0.0)*(i==2?0.9:0.25);
+      col=base*(0.15+diffuse*shadow*1.85);
+      col+=vec3(0.22,0.42,0.58)*rim*max(dot(n,light)+0.35,0.0)*(i==2?1.2:0.45);
     }
   }
   // Saturn-like ring plane: the sphere depth hides the far side automatically.
@@ -125,7 +143,7 @@ void main() {
       float alpha=(0.28+bands*0.35)*gap;
       vec3 ringLight=normalize(-(ro+rd*t));
       float shadow=sphere(ro+rd*t+ringLight*0.03,ringLight,bodies[4])<length(ro+rd*t)?0.15:1.0;
-      col=mix(col,vec3(0.58,0.48,0.32)*shadow,alpha);
+      col=mix(col,vec3(0.95,0.78,0.53)*(0.12+shadow*0.88),alpha);
       nearest=t;
     }
   }
@@ -133,8 +151,8 @@ void main() {
   float sunAlong=dot(-ro,rd);
   float sunDistance=length(ro+rd*sunAlong);
   if(sunAlong>0.0 && (hit==0 || nearest>sunAlong)) {
-    float corona=exp(-max(0.0,sunDistance-bodies[0].w)*2.3)*0.34;
-    float bloom=0.1/(0.35+sunDistance*sunDistance);
+    float corona=exp(-max(0.0,sunDistance-bodies[0].w)*1.65)*0.62;
+    float bloom=0.22/(0.35+sunDistance*sunDistance);
     col+=vec3(1.0,0.48,0.15)*(corona+bloom);
   }
   // Thin orbit paths sit on the world plane and obey planet occlusion.
