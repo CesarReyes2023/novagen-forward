@@ -36,20 +36,6 @@ export default function Footer() {
 
       <div className="ng-footer__copyright">
         &copy; {new Date().getFullYear()} NovaGen Forward. All rights reserved.
-        <p>
-          3D sculpture:{' '}
-          <a href="https://zenodo.org/records/10307962">GoMeasure3D</a>
-          {' / '}
-          <a href="https://creativecommons.org/licenses/by/4.0/">CC BY 4.0</a>
-          {' / '}Optimized geometry and adapted materials.
-        </p>
-        <p>
-          Building footprints and heights:{' '}
-          <a href="https://data.cityofnewyork.us/City-Government/BUILDING/5zhs-2jue">
-            NYC Open Data / NYC OTI
-          </a>
-          . Adapted visualization; facade materials are illustrative.
-        </p>
       </div>
 
       <style>{`
