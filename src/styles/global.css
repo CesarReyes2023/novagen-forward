@@ -20,11 +20,7 @@
 
   --page-max: 1186px;
   --page-pad: max(calc((100vw - 1186px) / 2), 24px);
-
-  /* Starfield (ported from singularity-web): tuned to NovaGen's blue
-     instead of the source project's violet, same animation untouched. */
-  --star: oklch(0.78 0.09 235);
-  --cosmic-line: oklch(0.55 0.1 235 / 0.28);
+  --hero-pad: max(3.75vw, calc((100vw - 1440px) / 2));
 }
 
 * {

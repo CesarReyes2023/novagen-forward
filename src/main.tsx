@@ -14,6 +14,7 @@ import '@fontsource/josefin-sans/latin-300.css'
 import '@fontsource/josefin-sans/latin-400.css'
 
 import './styles/global.css'
+import './styles/experience.css'
 
 ReactDOM.createRoot(document.getElementById('root') as HTMLElement).render(
   <React.StrictMode>

@@ -4,7 +4,7 @@ import logo from '../assets/logos/logo.svg'
 const NAV = [
   ['About', '#story'],
   ['Model', '#model'],
-  ['Ventures', '#portfolio'],
+  ['Products', '#portfolio'],
   ['Board', '#contact'],
 ] as const
 
@@ -104,15 +104,15 @@ export default function Header() {
           align-items: center;
           justify-content: space-between;
           gap: 20px;
-          max-width: var(--page-max);
+          max-width: none;
           margin: auto;
-          padding: 4px 24px 0 0;
+          padding: 25px var(--hero-pad) 0;
         }
         .ng-header__mark {
           display: inline-flex;
           align-items: center;
           gap: 0;
-          margin-left: clamp(-100px, calc((var(--page-max) - 100vw) / 2 + 24px), 24px);
+          margin-left: -30px;
           font-size: 12px;
           letter-spacing: 0.14em;
           text-transform: uppercase;
