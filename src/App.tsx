@@ -10,7 +10,7 @@ export default function App() {
 
   return (
     <div className="ng-page">
-      <div className="neural-experience">
+      <div className="neural-experience neural-experience--video">
         <div className="neural-stage" aria-hidden="true">
           <ScrollVideo />
           <div className="cosmic-vignette" />
