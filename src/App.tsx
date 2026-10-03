@@ -1,4 +1,4 @@
-import ImmersiveScene from './components/ImmersiveScene'
+import ScrollVideo from './components/ScrollVideo'
 import Header from './components/Header'
 import Hero from './components/Hero'
 import Story from './components/Story'
@@ -12,7 +12,7 @@ export default function App() {
     <div className="ng-page">
       <div className="neural-experience">
         <div className="neural-stage" aria-hidden="true">
-          <ImmersiveScene />
+          <ScrollVideo />
           <div className="cosmic-vignette" />
         </div>
         <Header />

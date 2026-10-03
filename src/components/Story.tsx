@@ -1,4 +1,4 @@
-﻿import { useRef, useState, useEffect, type CSSProperties } from 'react'
+﻿import { useRef, useState, type CSSProperties } from 'react'
 import { ventures, categoryOf, company } from '../data/portfolio'
 import { useReveal } from '../hooks/useReveal'
 import '../styles/story.css'
@@ -8,11 +8,6 @@ export default function Story() {
   const sectionRef = useRef<HTMLElement>(null)
   useReveal(sectionRef)
   const [activeProduct, setActiveProduct] = useState<number | null>(null)
-  useEffect(() => {
-    window.dispatchEvent(
-      new CustomEvent('novagen-product', { detail: activeProduct ?? -1 }),
-    )
-  }, [activeProduct])
 
   return (
     <section className="story" id="story" ref={sectionRef}>
@@ -50,7 +45,7 @@ export default function Story() {
             <h2 id="products-title">
               OUR <span>PRODUCTS.</span>
             </h2>
-            <p>Select a product. Watch the skyline light up.</p>
+            <p>Select a product to discover more.</p>
           </div>
           <div className="product-grid">
             {ventures.map((v, index) => {
