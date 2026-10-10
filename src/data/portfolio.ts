@@ -1,3 +1,10 @@
+import observatorio from '../assets/logos/observatorio.png'
+import gobdata from '../assets/logos/gobdata.png'
+import clarifii from '../assets/logos/clarifii.png'
+import scammyai from '../assets/logos/scammyai.png'
+import taasky from '../assets/logos/taasky.png'
+import taxconnect from '../assets/logos/taxconnect.png'
+
 export type CategoryId = 'oversight' | 'diligence' | 'labor' | 'fraud' | 'tax'
 
 export type VentureStatus = 'Implemented' | 'Implemented / Developing' | 'MVP'
@@ -10,15 +17,15 @@ export interface Category {
 }
 
 export interface Venture {
+  challenge: string
+  audience: string
+  logo: string
   id: string
   name: string
   categoryId: CategoryId
   status: VentureStatus
   tagline: string
   description: string
-  note?: string
-  logo: string
-  logoAlt: string
 }
 
 // Each focus area keeps one fixed color across the whole site — the same
@@ -67,82 +74,85 @@ export function categoryOf(id: CategoryId): Category {
   return categories.find((c) => c.id === id) as Category
 }
 
-// Logos are imported where used so Vite can hash/bundle them.
-import observatorio from '../assets/logos/observatorio.png'
-import gobdata from '../assets/logos/gobdata.png'
-import clarifii from '../assets/logos/clarifii.png'
-import taasky from '../assets/logos/taasky.png'
-import scammyai from '../assets/logos/scammyai.png'
-import taxconnect from '../assets/logos/taxconnect.png'
-
 export const ventures: Venture[] = [
   {
     id: 'observatorio-ciudadano',
+    challenge:
+      'Public oversight needs information that institutions and citizens can understand and use together.',
+    audience: 'Audit institutions, civil society organizations and citizens.',
+    logo: observatorio,
     name: 'Observatorio Ciudadano a la Corte de Cuentas',
     categoryId: 'oversight',
     status: 'Implemented',
     tagline: 'Modernizing public oversight through data analytics',
     description:
       'A technology-enabled oversight platform connecting audit institutions, civil society, and citizens through data-driven accountability, collaborative governance, and transparent public oversight.',
-    note: 'Built as a joint venture with a non-profit partner.',
-    logo: observatorio,
-    logoAlt: 'Observatorio Ciudadano a la Corte de Cuentas logo',
   },
   {
     id: 'gobdata',
+    challenge:
+      'Public information is spread across sources that can be difficult to find and navigate.',
+    audience: 'Citizens, civil society organizations and public institutions.',
+    logo: gobdata,
     name: 'GobData',
     categoryId: 'oversight',
     status: 'Implemented',
     tagline: 'Democratizing access to public data',
     description:
       'The first web app in El Salvador and Central America built to democratize access to public data. It drew 500,000 visits in its first week and has since been implemented in Colombia, Mexico, Guatemala, and Honduras.',
-    note: 'Also a joint effort with a non-profit partner.',
-    logo: gobdata,
-    logoAlt: 'GobData logo',
   },
   {
     id: 'clarifii',
+    challenge:
+      'Company records and risk signals are fragmented across registries and jurisdictions.',
+    audience:
+      'Businesses assessing companies and counterparties in Central America.',
+    logo: clarifii,
     name: 'Clarifii',
     categoryId: 'diligence',
     status: 'Implemented / Developing',
     tagline: 'B2B AI due-diligence platform',
     description:
       'Verifies companies and counterparties against fragmented registries, judicial records, and risk signals across Central American markets.',
-    logo: clarifii,
-    logoAlt: 'Clarifii logo',
   },
   {
     id: 'scammyai',
+    challenge:
+      'Suspicious messages reach people through the same channels they use every day.',
+    audience: 'Everyday SMS and WhatsApp users, and financial institutions.',
+    logo: scammyai,
     name: 'ScammyAI',
     categoryId: 'fraud',
     status: 'MVP',
     tagline: 'Fraud detection in your pocket',
     description:
       'Detects phishing, scams, and bank fraud over SMS and WhatsApp, with early-stage partnerships underway with financial institutions.',
-    logo: scammyai,
-    logoAlt: 'ScammyAI logo',
   },
   {
     id: 'taasky',
+    challenge:
+      'Companies need vetted workers, while workers need access to flexible contract opportunities.',
+    audience: 'Blue-collar workers, employers and workforce partners.',
+    logo: taasky,
     name: 'Taasky!',
     categoryId: 'labor',
     status: 'MVP',
-    tagline: 'Tinder + Uber for blue-collar work',
+    tagline: 'Connecting workers with contract opportunities',
     description:
       'Connects companies with pre-vetted workers for contracts ranging from one day to one year. The MVP is ready, with a pilot underway in El Salvador alongside workforce partners.',
-    logo: taasky,
-    logoAlt: 'Taasky! logo',
   },
   {
     id: 'taxconnect-ghana',
+    challenge:
+      'Tax registration and compliance can be difficult for informal and small businesses.',
+    audience: 'Informal businesses and small business owners in Ghana.',
+    logo: taxconnect,
     name: 'TaxConnect Ghana',
     categoryId: 'tax',
     status: 'MVP',
     tagline: 'World Bank tech-challenge finalist',
     description:
       'Simplifies tax registration and compliance for informal businesses by merging everyday communication tools like chat and WhatsApp with gamified, community-driven engagement — building trust and driving financial inclusion.',
-    logo: taxconnect,
-    logoAlt: 'TaxConnect Ghana logo',
   },
 ]
 
@@ -156,13 +166,5 @@ export const audiences = [
 ]
 
 export const company = {
-  name: 'NovaGen Forward',
-  thesis:
-    'NovaGen Forward is an innovation tech lab that designs and builds technology solutions for communities, governments, and the silver generation — combining civic technology, data visualization, and applied AI to make complex public and institutional processes simple and accessible.',
-  whatItDoes:
-    'We incubate, develop, and ship venture-style products across public oversight and accountability, financial due diligence, labor markets, fraud detection, and tax compliance — most originating in Central America as pilot programs before extending internationally.',
-  valueProp:
-    'We turn complex, fragmented public and institutional data into simple tools that citizens, workers, small businesses, and financial institutions can actually use.',
-  locations: ['New York City, United States', 'El Salvador'],
   email: 'Assistant.1@novagenf.ai',
 }
