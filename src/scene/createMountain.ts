@@ -1,4 +1,5 @@
 ﻿import * as THREE from 'three'
+import { createSky } from './createSky'
 import { categories, ventures, categoryOf } from '../data/portfolio'
 const CATS = categories.map((c) => [c.title, c.color] as const)
 const V = ventures.map(
@@ -68,7 +69,8 @@ export function createMountain(
   try {
     R = new THREE.WebGLRenderer({
       canvas: cv,
-      antialias: true,
+      // Edge smoothing belongs to the terrain target, not the fullscreen sky.
+      antialias: false,
       powerPreference: 'high-performance',
     })
   } catch {
@@ -78,8 +80,8 @@ export function createMountain(
   {
     const V3 = THREE.Vector3
     // Keep a crisp drawing buffer without restoring the expensive mobile effects.
-    const preferredRatio = Math.min(devicePixelRatio, mob0 ? 1.75 : 1.5)
-    const minimumRatio = Math.min(devicePixelRatio, mob0 ? 1.25 : 1.5)
+    let preferredRatio = Math.min(devicePixelRatio, mob0 ? 1.75 : 1.5)
+    let minimumRatio = Math.min(devicePixelRatio, mob0 ? 1.25 : 1.5)
     let pixelRatio = preferredRatio
     R.setPixelRatio(pixelRatio)
     R.outputEncoding = THREE.sRGBEncoding
@@ -340,35 +342,36 @@ col=pow(1.-exp(-col*1.3),vec3(1.12));gl_FragColor=vec4(col,1.);}`
     if (!mob0) S.add(T2)
     else resources.add(T2.material)
     /* ---- sky, lake, mist, snow ---- */
-    const sky = new THREE.Mesh(
-      new THREE.SphereGeometry(600, 32, 16),
-      new THREE.ShaderMaterial({
-        side: THREE.BackSide,
-        depthWrite: false,
-        extensions: { derivatives: true },
-        uniforms: { uSun: { value: SUN }, uT: { value: 0 } },
-        vertexShader:
-          'varying vec3 vD;void main(){vD=position;gl_Position=projectionMatrix*viewMatrix*modelMatrix*vec4(position,1.);}',
-        fragmentShader:
-          'uniform vec3 uSun;uniform float uT;varying vec3 vD;' +
-          NZ +
-          `// Quintic interpolation removes visible grid transitions in cloud banks.
-float skyNoise(vec2 p){vec2 i=floor(p),f=fract(p);f=f*f*f*(f*(f*6.-15.)+10.);return mix(mix(hs_(i),hs_(i+vec2(1.,0.)),f.x),mix(hs_(i+vec2(0.,1.)),hs_(i+vec2(1.,1.)),f.x),f.y);}
-float skyClouds(vec2 p){float a=.5,s=0.;mat2 rotation=mat2(.8,-.6,.6,.8);for(int i=0;i<4;i++){s+=a*skyNoise(p);p=rotation*p*2.03+7.1;a*=.5;}return s;}
-void main(){vec3 d=normalize(vD);vec3 c=skyC(d,uSun);float y=d.y;
-vec2 p=d.xz/(max(y,0.)+.23)*2.4+vec2(uT*.006,0.);float cloudNoise=skyClouds(p*1.6);float cl=smoothstep(.30,.61,cloudNoise)*smoothstep(-.04,.13,y);
-vec3 cloudColor=mix(vec3(.055,.08,.14),vec3(.25,.34,.48),smoothstep(.32,.65,cloudNoise));c=mix(c,cloudColor,cl*.96);
-// Each occupied cell contains a soft point, never a filled square.
-vec2 starUV=d.xz/(max(y,0.)+.7)*240.;vec2 cell=floor(starUV);
-float starDistance=length(fract(starUV)-.5);
-float aa=max(length(fwidth(starUV))*.6,.015);
-float star=(1.-smoothstep(max(0.,.08-aa),.08+aa,starDistance))*step(.9972,hs_(cell))*smoothstep(.3,.65,y);
-c+=vec3(.8,.86,1.)*star*1.3*(1.-cl);
-gl_FragColor=vec4(1.-exp(-c*1.2),1.);}`,
-      }),
-    )
-    sky.renderOrder = -1
-    S.add(sky)
+    const sky = createSky(R)
+    // Render only geometry at adaptive resolution. The sky stays at display resolution.
+    const terrainTarget = R.capabilities.isWebGL2
+      ? new THREE.WebGLMultisampleRenderTarget(1, 1)
+      : new THREE.WebGLRenderTarget(1, 1)
+    if (terrainTarget instanceof THREE.WebGLMultisampleRenderTarget)
+      terrainTarget.samples = 2
+    terrainTarget.texture.encoding = THREE.sRGBEncoding
+    terrainTarget.texture.minFilter = THREE.LinearFilter
+    terrainTarget.texture.magFilter = THREE.LinearFilter
+    terrainTarget.texture.generateMipmaps = false
+    const compositeScene = new THREE.Scene()
+    const compositeCamera = new THREE.OrthographicCamera(-1, 1, 1, -1, 0, 1)
+    const compositeGeometry = new THREE.PlaneGeometry(2, 2)
+    const compositeMaterial = new THREE.ShaderMaterial({
+      uniforms: { uScene: { value: terrainTarget.texture } },
+      transparent: true,
+      depthTest: false,
+      depthWrite: false,
+      vertexShader:
+        'varying vec2 vUv;void main(){vUv=uv;gl_Position=vec4(position.xy,0.,1.);}',
+      fragmentShader:
+        'uniform sampler2D uScene;varying vec2 vUv;void main(){gl_FragColor=texture2D(uScene,vUv);}',
+      // Render-target RGB already contains alpha-weighted transparent layers.
+      premultipliedAlpha: true,
+    })
+    compositeScene.add(new THREE.Mesh(compositeGeometry, compositeMaterial))
+    resources.add(compositeGeometry)
+    resources.add(compositeMaterial)
+    R.autoClear = false
 
     // White cloud banks at different altitudes provide parallax along the route.
     const cloudGeometry = new THREE.PlaneGeometry(1, 1)
@@ -686,8 +689,26 @@ gl_FragColor=vec4(mix(vec3(.15,.22,.35),fogC(vd/dist,uSun),.7),a*.3);}`,
     })
     viewportObserver.observe(document.documentElement)
     function size() {
-      const w = innerWidth,
-        h = innerHeight
+      const bounds = cv.getBoundingClientRect()
+      const w = Math.max(1, Math.round(bounds.width)),
+        h = Math.max(1, Math.round(bounds.height))
+      preferredRatio = Math.min(devicePixelRatio, mob0 ? 1.75 : 1.5)
+      minimumRatio = Math.min(devicePixelRatio, mob0 ? 1.25 : 1.5)
+      pixelRatio = THREE.MathUtils.clamp(
+        pixelRatio,
+        minimumRatio,
+        preferredRatio,
+      )
+      const displayRatio = Math.min(
+        devicePixelRatio,
+        3,
+        Math.sqrt(4000000 / (w * h)),
+      )
+      R.setPixelRatio(displayRatio)
+      terrainTarget.setSize(
+        Math.round(w * Math.min(pixelRatio, displayRatio)),
+        Math.round(h * Math.min(pixelRatio, displayRatio)),
+      )
       viewWidth = w
       viewHeight = h
       scrollRange = Math.max(1, document.documentElement.scrollHeight - h)
@@ -698,7 +719,7 @@ gl_FragColor=vec4(mix(vec3(.15,.22,.35),fogC(vd/dist,uSun),.7),a*.3);}`,
         C.projectionMatrix.elements[8] = -0.3
         C.projectionMatrixInverse.copy(C.projectionMatrix).invert()
       }
-      frame(0, true)
+      frame(performance.now(), true)
     }
     function frame(ms: number, snap = false) {
       const act = getActive()
@@ -721,8 +742,7 @@ gl_FragColor=vec4(mix(vec3(.15,.22,.35),fogC(vd/dist,uSun),.7),a*.3);}`,
       p.y = Math.max(p.y, hs(p.x, p.z) + 1.4, WL + 1.2)
       C.position.copy(p)
       C.lookAt(q)
-      sky.position.copy(p)
-      sky.material.uniforms.uT.value = t
+      sky.update(C, t)
       cloudMaterial.uniforms.uT.value = t
       clouds.forEach(({ mesh, x, z, phase }) => {
         mesh.quaternion.copy(C.quaternion)
@@ -755,7 +775,16 @@ gl_FragColor=vec4(mix(vec3(.15,.22,.35),fogC(vd/dist,uSun),.7),a*.3);}`,
         tag.style.setProperty('--c', CATS[V[act][1]][1])
         tag.textContent = V[act][0]
       } else tag.style.opacity = '0'
+      R.setRenderTarget(null)
+      R.setClearColor(0x050a14, 1)
+      R.clear()
+      R.render(sky.scene, C)
+      R.setRenderTarget(terrainTarget)
+      R.setClearColor(0x000000, 0)
+      R.clear()
       R.render(S, C)
+      R.setRenderTarget(null)
+      R.render(compositeScene, compositeCamera)
     }
 
     let animationId = 0
@@ -778,8 +807,11 @@ gl_FragColor=vec4(mix(vec3(.15,.22,.35),fogC(vd/dist,uSun),.7),a*.3);}`,
             pixelRatio = decrease
               ? Math.max(minimumRatio, pixelRatio - 0.25)
               : Math.min(preferredRatio, pixelRatio + 0.25)
-            R.setPixelRatio(pixelRatio)
-            R.setSize(viewWidth, viewHeight, false)
+            const sceneRatio = Math.min(pixelRatio, R.getPixelRatio())
+            terrainTarget.setSize(
+              Math.round(viewWidth * sceneRatio),
+              Math.round(viewHeight * sceneRatio),
+            )
             slowFrames = 0
             fastFrames = 0
             lastQualityChange = ms
@@ -792,7 +824,7 @@ gl_FragColor=vec4(mix(vec3(.15,.22,.35),fogC(vd/dist,uSun),.7),a*.3);}`,
     }
     const onScroll = () => {
       lastScroll = performance.now()
-      if (!live) frame(0, true)
+      if (!live) frame(performance.now(), true)
     }
     const onPointerMove = (event: PointerEvent) => {
       if (reduce || mob0) return
@@ -813,6 +845,9 @@ gl_FragColor=vec4(mix(vec3(.15,.22,.35),fogC(vd/dist,uSun),.7),a*.3);}`,
       resizeFrame = requestAnimationFrame(size)
     }
     window.addEventListener('resize', onResize)
+    window.visualViewport?.addEventListener('resize', onResize)
+    const canvasObserver = new ResizeObserver(onResize)
+    canvasObserver.observe(cv)
     window.addEventListener('scroll', onScroll, { passive: true })
     window.addEventListener('pointermove', onPointerMove, { passive: true })
     window.addEventListener('mountain-active', onActive)
@@ -822,6 +857,10 @@ gl_FragColor=vec4(mix(vec3(.15,.22,.35),fogC(vd/dist,uSun),.7),a*.3);}`,
     return () => {
       cancelAnimationFrame(animationId)
       window.removeEventListener('resize', onResize)
+      window.visualViewport?.removeEventListener('resize', onResize)
+      canvasObserver.disconnect()
+      terrainTarget.dispose()
+      sky.dispose()
       cancelAnimationFrame(resizeFrame)
       viewportObserver.disconnect()
       resources.add(cloudGeometry)
