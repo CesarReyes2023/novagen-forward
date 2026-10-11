@@ -345,16 +345,25 @@ col=pow(1.-exp(-col*1.3),vec3(1.12));gl_FragColor=vec4(col,1.);}`
       new THREE.ShaderMaterial({
         side: THREE.BackSide,
         depthWrite: false,
+        extensions: { derivatives: true },
         uniforms: { uSun: { value: SUN }, uT: { value: 0 } },
         vertexShader:
           'varying vec3 vD;void main(){vD=position;gl_Position=projectionMatrix*viewMatrix*modelMatrix*vec4(position,1.);}',
         fragmentShader:
           'uniform vec3 uSun;uniform float uT;varying vec3 vD;' +
           NZ +
-          `void main(){vec3 d=normalize(vD);vec3 c=skyC(d,uSun);float y=d.y;
-vec2 p=d.xz/(max(y,0.)+.23)*2.4+vec2(uT*.006,0.);float cloudNoise=fb(p*1.6);float cl=smoothstep(.30,.61,cloudNoise)*smoothstep(-.04,.13,y);
+          `// Quintic interpolation removes visible grid transitions in cloud banks.
+float skyNoise(vec2 p){vec2 i=floor(p),f=fract(p);f=f*f*f*(f*(f*6.-15.)+10.);return mix(mix(hs_(i),hs_(i+vec2(1.,0.)),f.x),mix(hs_(i+vec2(0.,1.)),hs_(i+vec2(1.,1.)),f.x),f.y);}
+float skyClouds(vec2 p){float a=.5,s=0.;mat2 rotation=mat2(.8,-.6,.6,.8);for(int i=0;i<4;i++){s+=a*skyNoise(p);p=rotation*p*2.03+7.1;a*=.5;}return s;}
+void main(){vec3 d=normalize(vD);vec3 c=skyC(d,uSun);float y=d.y;
+vec2 p=d.xz/(max(y,0.)+.23)*2.4+vec2(uT*.006,0.);float cloudNoise=skyClouds(p*1.6);float cl=smoothstep(.30,.61,cloudNoise)*smoothstep(-.04,.13,y);
 vec3 cloudColor=mix(vec3(.055,.08,.14),vec3(.25,.34,.48),smoothstep(.32,.65,cloudNoise));c=mix(c,cloudColor,cl*.96);
-float s=step(.9972,hs_(floor(d.xz/(y+.7)*240.)))*smoothstep(.3,.65,y);c+=vec3(.8,.86,1.)*s*1.3*(1.-cl);
+// Each occupied cell contains a soft point, never a filled square.
+vec2 starUV=d.xz/(max(y,0.)+.7)*240.;vec2 cell=floor(starUV);
+float starDistance=length(fract(starUV)-.5);
+float aa=max(length(fwidth(starUV))*.6,.015);
+float star=(1.-smoothstep(max(0.,.08-aa),.08+aa,starDistance))*step(.9972,hs_(cell))*smoothstep(.3,.65,y);
+c+=vec3(.8,.86,1.)*star*1.3*(1.-cl);
 gl_FragColor=vec4(1.-exp(-c*1.2),1.);}`,
       }),
     )
