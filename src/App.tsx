@@ -1,4 +1,4 @@
-﻿import { lazy, Suspense, useRef, useState, type CSSProperties } from 'react'
+﻿import { useRef, useState, type CSSProperties } from 'react'
 import {
   audiences,
   categories,
@@ -9,7 +9,7 @@ import {
 import { useReveal } from './hooks/useReveal'
 import ProductLogo from './components/ProductLogo'
 
-const MountainScene = lazy(() => import('./components/MountainScene'))
+import MountainScene from './components/MountainScene'
 const colorStyle = (color: string) => ({ '--c': color }) as CSSProperties
 
 export default function App() {
@@ -20,10 +20,7 @@ export default function App() {
 
   return (
     <>
-      <div className="mountain-fallback" aria-hidden="true" />
-      <Suspense fallback={null}>
-        <MountainScene active={selected >= 0 ? selected : hovered} />
-      </Suspense>
+      <MountainScene active={selected >= 0 ? selected : hovered} />
       <div className="shade" aria-hidden="true" />
       <header>
         <a className="brand" href="#top">
@@ -41,6 +38,36 @@ export default function App() {
             ),
           )}
         </nav>
+        <details
+          className="mobile-navigation"
+          onKeyDown={(event) => {
+            if (event.key === 'Escape') {
+              event.currentTarget.open = false
+              event.currentTarget.querySelector('summary')?.focus()
+            }
+          }}
+        >
+          <summary aria-label="Explore the site">
+            Explore <span aria-hidden="true">+</span>
+          </summary>
+          <nav aria-label="Mobile navigation">
+            {['Approach', 'Focus', 'Solutions', 'Reach', 'Contact'].map(
+              (label, i) => (
+                <a
+                  key={label}
+                  href={`#${['model', 'focus', 'products', 'presence', 'summit'][i]}`}
+                  onClick={(event) => {
+                    const menu = event.currentTarget.closest('details')
+                    if (menu) menu.open = false
+                  }}
+                >
+                  {label}
+                  <span aria-hidden="true">&#8599;</span>
+                </a>
+              ),
+            )}
+          </nav>
+        </details>
       </header>
       <main id="top" ref={mainRef}>
         <div className="wrap hero">

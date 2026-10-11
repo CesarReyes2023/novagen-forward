@@ -27,9 +27,18 @@ npm run preview
 - `src/components/MountainScene.tsx`: integración de la escena con el ciclo de vida de React.
 - `src/scene/createMountain.ts`: montaña procedural, lago, nieve, logotipo y marcadores con Three.js. Conserva la versión 0.128 del motor usada por la referencia para mantener sus materiales y shaders.
 
-La cámara sigue el scroll. Seleccionar o enfocar un producto destaca su marcador. La animación se pausa al ocultar la pestaña; la preferencia de movimiento reducido desactiva el bucle continuo. Sin WebGL, permanecen visibles el contenido y un fondo degradado. La escena se carga por separado del contenido, y libera sus recursos al desmontarse.
+La cámara sigue el scroll hasta el logo y después viaja al planeta. Seleccionar o enfocar un producto destaca sus marcadores. La animación se pausa al ocultar la pestaña; la preferencia de movimiento reducido desactiva el bucle continuo.
 
-El proyecto activo contiene ?nicamente la versi?n de la monta?a. Los respaldos hist?ricos se conservan en `.backups/` y no forman parte de la compilaci?n.
+## Carga y rendimiento
+
+- El HTML muestra una vista previa WebP mientras se descarga el motor. El contenido y el menú no esperan a WebGL.
+- `src/scene/terrain.worker.ts` calcula la geometría y las sombras fuera del hilo principal, transfiriendo sus buffers sin copiarlos. `loadTerrain.ts` utiliza tareas cortas si el navegador no permite workers.
+- Los materiales se preparan por etapas. El logo usa iluminación Phong, sin generar un entorno de reflejos al arrancar. Las nubes reutilizan una textura pequeña.
+- El cielo mantiene su resolución de pantalla; la geometría adapta su resolución dentro de límites. En móvil se limita la animación en reposo a 30 cuadros por segundo.
+- La pérdida del contexto gráfico devuelve la vista previa y permite reconstruir la escena. Sin WebGL, el contenido y los productos siguen disponibles.
+- Los workers, listeners, temporizadores y recursos gráficos se cancelan o liberan al desmontar. Las marcas `novagen-init-start` y `novagen-scene-ready` permiten revisar el arranque en Performance.
+
+Los respaldos históricos se conservan en `.backups/` y no forman parte de la compilación.
 
 ## Publicación
 

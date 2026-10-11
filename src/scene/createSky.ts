@@ -2,7 +2,7 @@
 
 /** Full-resolution sky. Noise comes from a small filtered texture, avoiding
  * precision-dependent sin/hash artifacts on mobile GPUs. */
-export function createSky(renderer: THREE.WebGLRenderer) {
+export function createSky(renderer: THREE.WebGLRenderer, mobile = false) {
   const scene = new THREE.Scene()
   const pixels = new Uint8Array(128 * 128 * 4)
   let seed = 1729
@@ -62,7 +62,7 @@ export function createSky(renderer: THREE.WebGLRenderer) {
   scene.add(sky)
   // Bake clouds once. The display pass costs two texture reads per pixel,
   // instead of repeatedly evaluating five octaves at Retina resolution.
-  const cubeTarget = new THREE.WebGLCubeRenderTarget(1024, {
+  const cubeTarget = new THREE.WebGLCubeRenderTarget(mobile ? 512 : 1024, {
     minFilter: THREE.LinearMipmapLinearFilter,
     magFilter: THREE.LinearFilter,
     generateMipmaps: true,
@@ -93,6 +93,12 @@ export function createSky(renderer: THREE.WebGLRenderer) {
         float star=(1.-smoothstep(max(0.,.075-aa),.075+aa,length(fract(starUV)-.5)))*step(.993,random);
         float clearSky=1.-smoothstep(.06,.2,color.b);
         color+=vec3(.7,.84,1.)*star*smoothstep(.25,.6,d.y)*clearSky;
+        float moonAngle=dot(d,normalize(vec3(.45,.65,-.7)));
+        float moonHalo=smoothstep(.96,1.,moonAngle);
+        color+=vec3(.09,.14,.23)*moonHalo*moonHalo*.6;
+        float moonEdge=max(fwidth(moonAngle),.000015);
+        float moon=smoothstep(.99965-moonEdge,.99965+moonEdge,moonAngle);
+        color+=vec3(.55,.65,.78)*moon*(.35+.65*clearSky);
         float grain=fract(52.9829189*fract(dot(gl_FragCoord.xy,vec2(.06711056,.00583715))));
         color+=(grain-.5)/255.;gl_FragColor=vec4(color,1.);
       }

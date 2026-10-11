@@ -1,4 +1,5 @@
 ﻿import * as THREE from 'three'
+import type { TerrainData } from './terrain'
 import { createSky } from './createSky'
 import { createWorld } from './createWorld'
 import { categories, ventures, categoryOf } from '../data/portfolio'
@@ -6,11 +7,14 @@ const CATS = categories.map((c) => [c.title, c.color] as const)
 const V = ventures.map(
   (v) => [v.name, categories.indexOf(categoryOf(v.categoryId))] as const,
 )
-export function createMountain(
+export async function createMountain(
   cv: HTMLCanvasElement,
   tag: HTMLDivElement,
   getActive: () => number,
-): () => void {
+  terrain: TerrainData,
+): Promise<() => void> {
+  const pause = () => new Promise<void>((resolve) => setTimeout(resolve, 0))
+  performance.mark('novagen-init-start')
   const PATHS = [
     [
       'M 227.50,152 Q 225,152 222,156 Q 219,160 217.50,165.50 Q 216,171 216,173.50 Q 216,176 215.50,176.50 Q 215,177 215,192.50 Q 215,208 216.50,215 Q 218,222 219.50,225.50 Q 221,229 223,231 Q 225,233 227,233 Q 229,233 231.50,230.50 Q 234,228 236,222 Q 238,216 238.50,210.50 Q 239,205 239.50,204.50 Q 240,204 240,192.50 Q 240,181 239.50,180.50 Q 239,180 238.50,174 Q 238,168 235.50,161.50 Q 233,155 231.50,153.50 Q 230,152 227.50,152 Z',
@@ -79,6 +83,8 @@ export function createMountain(
   }
 
   {
+    performance.mark('novagen-renderer')
+    await pause()
     const V3 = THREE.Vector3
     // Keep a crisp drawing buffer without restoring the expensive mobile effects.
     let preferredRatio = Math.min(devicePixelRatio, mob0 ? 1.75 : 1.5)
@@ -90,101 +96,9 @@ export function createMountain(
     const S = new THREE.Scene(),
       C = new THREE.PerspectiveCamera(46, 1, 0.3, 1400)
     /* ---- terrain: procedural alpine massif ---- */
-    const hash = (x: number, y: number) => {
-      const h = Math.sin(x * 127.1 + y * 311.7) * 43758.5453
-      return h - Math.floor(h)
-    }
-    const vn = (x: number, y: number) => {
-      const ix = Math.floor(x),
-        iy = Math.floor(y),
-        fx = x - ix,
-        fy = y - iy,
-        ux = fx * fx * (3 - 2 * fx),
-        uy = fy * fy * (3 - 2 * fy)
-      return (
-        hash(ix, iy) * (1 - ux) * (1 - uy) +
-        hash(ix + 1, iy) * ux * (1 - uy) +
-        hash(ix, iy + 1) * (1 - ux) * uy +
-        hash(ix + 1, iy + 1) * ux * uy
-      )
-    }
-    const fbm = (x: number, y: number, o: number) => {
-      let a = 0.5,
-        s = 0
-      for (let i = 0; i < o; i++) {
-        s += a * vn(x, y)
-        x = x * 2.03 + 17.1
-        y = y * 2.03 + 9.3
-        a *= 0.5
-      }
-      return s
-    }
-    const ridge = (x: number, y: number, o: number) => {
-      let a = 0.5,
-        s = 0,
-        w = 1
-      for (let i = 0; i < o; i++) {
-        let n = 1 - Math.abs(vn(x, y) * 2 - 1)
-        n *= n
-        s += a * n * w
-        w = Math.min(1, n * 2)
-        x = x * 2.1 + 5.7
-        y = y * 2.1 + 3.1
-        a *= 0.5
-      }
-      return s
-    }
-    const sm = (a: number, b: number, x: number) => {
-      const t = Math.max(0, Math.min(1, (x - a) / (b - a)))
-      return t * t * (3 - 2 * t)
-    }
-    const SZ = 110,
-      N = mob0 ? 144 : 320,
-      G = N + 1,
-      hf = new Float32Array(G * G)
-    function hAt(x: number, z: number) {
-      const wx = x + (fbm(x * 0.07 + 3, z * 0.07, 3) - 0.5) * 7,
-        wz = z + (fbm(x * 0.07, z * 0.07 + 7, 3) - 0.5) * 7,
-        rw = Math.hypot(wx, wz)
-      const cone = Math.pow(Math.max(0, 1 - rw / 24), 1.45),
-        ar =
-          1 +
-          0.3 *
-            Math.sin(Math.atan2(wz, wx) * 5 + fbm(wx * 0.1, wz * 0.1, 3) * 6) +
-          0.12 * Math.sin(Math.atan2(z, x) * 9 + 2)
-      const m =
-        13 * cone * ar +
-        ridge(wx * 0.16, wz * 0.16, 6) * 5.5 * Math.pow(cone, 0.55) +
-        1.3 * Math.pow(cone, 6)
-      const r = Math.hypot(x, z),
-        front = sm(12, 34, z) * (1 - sm(25, 55, Math.abs(x))),
-        far = sm(15, 36, r) * (1 - 0.92 * front)
-      let rg =
-        ridge(x * 0.05 + 11, z * 0.05 + 4, 5) * 16 * far +
-        fbm(x * 0.04, z * 0.04, 4) * 5 * far
-      rg = 9.5 * (1 - Math.exp(-rg / 9.5))
-      const fl = 0.35 + fbm(x * 0.1, z * 0.1, 3) * 0.9 - 2.4 * front,
-        edge = sm(0.5 * SZ, 0.36 * SZ, Math.max(Math.abs(x), Math.abs(z)))
-      return (fl + Math.max(m, rg)) * edge + (1 - edge) * -1.2
-    }
-    let pk = 0,
-      pi = 0,
-      pj = 0
-    for (let j = 0; j < G; j++)
-      for (let i = 0; i < G; i++) {
-        const x = (i / N - 0.5) * SZ,
-          z = (j / N - 0.5) * SZ,
-          h = hAt(x, z)
-        hf[j * G + i] = h
-        if (Math.abs(x) < 14 && Math.abs(z) < 14 && h > pk) {
-          pk = h
-          pi = i
-          pj = j
-        }
-      }
-    const sc = 24 / pk
-    for (let k = 0; k < hf.length; k++) hf[k] *= sc
-    const PK = new V3((pi / N - 0.5) * SZ, hf[pj * G + pi], (pj / N - 0.5) * SZ)
+    const { N, SZ, hf, peak, pos, nor, aSh, aAo, idx } = terrain
+    const G = N + 1
+    const PK = new V3(...peak)
     const hs = (x: number, z: number) => {
       const u = (x / SZ + 0.5) * N,
         v = (z / SZ + 0.5) * N
@@ -201,83 +115,7 @@ export function createMountain(
         hf[k + G + 1] * fu * fv
       )
     }
-    const SUN = new V3(-0.75, 0.3, 0.42).normalize(),
-      sxz = Math.hypot(SUN.x, SUN.z),
-      sdx = SUN.x / sxz,
-      sdz = SUN.z / sxz,
-      slope = SUN.y / sxz
-    const pos = new Float32Array(G * G * 3),
-      nor = new Float32Array(G * G * 3),
-      aSh = new Float32Array(G * G),
-      aAo = new Float32Array(G * G),
-      cell = SZ / N
-    for (let j = 0; j < G; j++)
-      for (let i = 0; i < G; i++) {
-        const k = j * G + i,
-          x = (i / N - 0.5) * SZ,
-          z = (j / N - 0.5) * SZ,
-          y = hf[k]
-        pos[k * 3] = x
-        pos[k * 3 + 1] = y
-        pos[k * 3 + 2] = z
-        const hl = hf[j * G + Math.max(i - 1, 0)],
-          hr = hf[j * G + Math.min(i + 1, N)],
-          hu = hf[Math.max(j - 1, 0) * G + i],
-          hd = hf[Math.min(j + 1, N) * G + i]
-        const nx = (hl - hr) / (2 * cell),
-          nz = (hu - hd) / (2 * cell),
-          nl = Math.hypot(nx, 1, nz)
-        nor[k * 3] = nx / nl
-        nor[k * 3 + 1] = 1 / nl
-        nor[k * 3 + 2] = nz / nl
-        let oc = 0
-        for (let s = 1; s <= (mob0 ? 20 : 64); s++) {
-          const d = s * (mob0 ? 2.8 : 0.9),
-            o = hs(x + sdx * d, z + sdz * d) - (y + slope * d)
-          if (o > oc) oc = o
-        }
-        aSh[k] = 1 - sm(0, 3.2, oc)
-        let av = 0
-        const o5 = 5
-        for (let a = -1; a <= 1; a++)
-          for (let b = -1; b <= 1; b++)
-            if (a || b)
-              av +=
-                hf[
-                  Math.min(N, Math.max(0, j + b * o5)) * G +
-                    Math.min(N, Math.max(0, i + a * o5))
-                ]
-        aAo[k] = Math.max(0.35, Math.min(1, 1 - (av / 8 - y) * 0.3))
-      }
-    for (let pass = 0; pass < 3; pass++) {
-      const t = aSh.slice()
-      for (let j = 1; j < N; j++)
-        for (let i = 1; i < N; i++) {
-          const k = j * G + i
-          aSh[k] =
-            (t[k] * 4 +
-              t[k - 1] * 2 +
-              t[k + 1] * 2 +
-              t[k - G] * 2 +
-              t[k + G] * 2 +
-              t[k - G - 1] +
-              t[k - G + 1] +
-              t[k + G - 1] +
-              t[k + G + 1]) /
-            16
-        }
-    }
-    const idx = new Uint32Array(N * N * 6)
-    let q = 0
-    for (let j = 0; j < N; j++)
-      for (let i = 0; i < N; i++) {
-        const a = j * G + i,
-          b = a + 1,
-          c = a + G,
-          d = c + 1
-        idx.set([a, c, b, b, c, d], q)
-        q += 6
-      }
+    const SUN = new V3(-0.75, 0.3, 0.42).normalize()
     const tg = new THREE.BufferGeometry()
     tg.setAttribute('position', new THREE.BufferAttribute(pos, 3))
     tg.setAttribute('normal', new THREE.BufferAttribute(nor, 3))
@@ -343,8 +181,13 @@ col=pow(1.-exp(-col*1.3),vec3(1.12));gl_FragColor=vec4(col,1.);}`
     if (!mob0) S.add(T2)
     else resources.add(T2.material)
     /* ---- sky, lake, mist, snow ---- */
-    const sky = createSky(R)
-    const planet = createWorld()
+    performance.mark('novagen-before-sky')
+    const sky = createSky(R, mob0)
+    performance.mark('novagen-after-sky')
+    await pause()
+    const planet = createWorld(() =>
+      window.dispatchEvent(new Event('mountain-active')),
+    )
     // Render only geometry at adaptive resolution. The sky stays at display resolution.
     const terrainTarget = R.capabilities.isWebGL2
       ? new THREE.WebGLMultisampleRenderTarget(1, 1)
@@ -377,31 +220,31 @@ col=pow(1.-exp(-col*1.3),vec3(1.12));gl_FragColor=vec4(col,1.);}`
 
     // White cloud banks at different altitudes provide parallax along the route.
     const cloudGeometry = new THREE.PlaneGeometry(1, 1)
-    const cloudMaterial = new THREE.ShaderMaterial({
+    // One cached soft texture replaces per-pixel procedural cloud noise.
+    const cloudCanvas = document.createElement('canvas')
+    cloudCanvas.width = 256
+    cloudCanvas.height = 128
+    const cloudContext = cloudCanvas.getContext('2d')!
+    for (let i = 0; i < 9; i++) {
+      const x = 45 + i * 20,
+        y = 65 + Math.sin(i * 1.7) * 10,
+        radius = 28 + (i % 3) * 7
+      const gradient = cloudContext.createRadialGradient(x, y, 0, x, y, radius)
+      gradient.addColorStop(0, 'rgba(185,209,235,.35)')
+      gradient.addColorStop(0.45, 'rgba(140,168,203,.16)')
+      gradient.addColorStop(1, 'rgba(140,168,203,0)')
+      cloudContext.fillStyle = gradient
+      cloudContext.fillRect(x - radius, y - radius, radius * 2, radius * 2)
+    }
+    const cloudTexture = new THREE.CanvasTexture(cloudCanvas)
+    resources.add(cloudTexture)
+    const cloudMaterial = new THREE.MeshBasicMaterial({
+      map: cloudTexture,
       transparent: true,
       depthWrite: false,
-      uniforms: { uT: { value: 0 } },
-      vertexShader:
-        'varying vec2 vUv; void main(){vUv=uv;gl_Position=projectionMatrix*modelViewMatrix*vec4(position,1.);}',
-      fragmentShader:
-        'uniform float uT;varying vec2 vUv;' +
-        NZ +
-        `
-        void main(){
-          vec2 p=(vUv-.5)*2.;
-          float body=exp(-dot(p*vec2(1.7,2.6),p*vec2(1.7,2.6)));
-          body+=.65*exp(-dot((p-vec2(-.38,.05))*vec2(3.,3.8),(p-vec2(-.38,.05))*vec2(3.,3.8)));
-          body+=.8*exp(-dot((p-vec2(.23,.18))*vec2(3.2,3.3),(p-vec2(.23,.18))*vec2(3.2,3.3)));
-          float noise=fb(vUv*7.+vec2(uT*.012,0.));
-          float alpha=smoothstep(.18,.95,body+body*(noise-.5)*1.5);
-          alpha*=1.-smoothstep(.65,1.,max(abs(p.x),abs(p.y)));
-          if(alpha<.01)discard;
-          vec3 color=mix(vec3(.10,.15,.24),vec3(.38,.47,.62),smoothstep(-.45,.65,p.y+noise*.5));
-          gl_FragColor=vec4(color,alpha*.64);
-        }
-      `,
+      opacity: mob0 ? 0.3 : 0.5,
     })
-    const clouds = Array.from({ length: mob0 ? 0 : 18 }, (_, i) => {
+    const clouds = Array.from({ length: mob0 ? 4 : 12 }, (_, i) => {
       const angle = i * 2.39996,
         radius = 32 + (i % 5) * 8
       const cloud = new THREE.Mesh(cloudGeometry, cloudMaterial)
@@ -493,32 +336,7 @@ gl_FragColor=vec4(mix(vec3(.15,.22,.35),fogC(vd/dist,uSun),.7),a*.3);}`,
     snowfall.frustumCulled = false
     S.add(snowfall)
     /* ---- the NovaGen mark crowns the summit ---- */
-    const pm = new THREE.PMREMGenerator(R),
-      ec = document.createElement('canvas')
-    ec.width = 1024
-    ec.height = 512
-    {
-      const x = ec.getContext('2d')!,
-        g = x.createLinearGradient(0, 0, 0, 512)
-      g.addColorStop(0, '#38577c')
-      g.addColorStop(0.5, '#263959')
-      g.addColorStop(1, '#10182a')
-      x.fillStyle = g
-      x.fillRect(0, 0, 1024, 512)
-      x.fillStyle = '#fff'
-      ;[
-        [150, 90, 360, 46],
-        [640, 70, 300, 34],
-        [420, 250, 200, 26],
-      ].forEach((r) => x.fillRect(r[0], r[1], r[2], r[3]))
-      x.fillStyle = '#b9d5ff'
-      x.fillRect(40, 150, 60, 230)
-    }
-    const et = new THREE.CanvasTexture(ec)
-    et.mapping = THREE.EquirectangularReflectionMapping
-    et.encoding = THREE.sRGBEncoding
-    const environmentTarget = pm.fromEquirectangular(et)
-    S.environment = environmentTarget.texture
+    await pause()
     S.add(
       new THREE.DirectionalLight(0xb6d4ff, 0.9),
       new THREE.HemisphereLight(0x8ab4ef, 0x080f20, 0.45),
@@ -543,23 +361,22 @@ gl_FragColor=vec4(mix(vec3(.15,.22,.35),fogC(vd/dist,uSun),.7),a*.3);}`,
       }
       return s
     }
-    const silver = new THREE.MeshPhysicalMaterial({
-        color: 0xdfe6ee,
-        metalness: 1,
-        roughness: 0.2,
-        clearcoat: 0.5,
-        clearcoatRoughness: 0.15,
+    const silver = new THREE.MeshPhongMaterial({
+        color: 0xc7dae8,
+        specular: 0xe2f3ff,
+        shininess: 90,
       }),
-      blue = new THREE.MeshPhysicalMaterial({
-        color: 0x2f93d6,
-        metalness: 0.1,
-        roughness: 0.22,
-        clearcoat: 0.8,
-        clearcoatRoughness: 0.08,
-        emissive: 0x0f4f80,
-        emissiveIntensity: 0.5,
-        envMapIntensity: 0.6,
+      blue = new THREE.MeshPhongMaterial({
+        color: 0x399ad6,
+        specular: 0xaddfff,
+        shininess: 65,
+        emissive: 0x0f3e60,
+        emissiveIntensity: 0.3,
       })
+    const logoLight = new THREE.DirectionalLight(0xcce9ff, 1.3)
+    logoLight.position.set(PK.x - 5, PK.y + 8, PK.z + 10)
+    logoLight.target.position.copy(PK)
+    S.add(logoLight, logoLight.target)
     const M = new THREE.Group()
     PATHS.forEach((p) => {
       const g = new THREE.ExtrudeGeometry(shape(p[0]), {
@@ -792,7 +609,6 @@ gl_FragColor=vec4(mix(vec3(.15,.22,.35),fogC(vd/dist,uSun),.7),a*.3);}`,
       C.position.copy(p)
       C.lookAt(q)
       sky.update(C, t)
-      cloudMaterial.uniforms.uT.value = t
       clouds.forEach(({ mesh, x, z, phase }) => {
         mesh.quaternion.copy(C.quaternion)
         mesh.position.x = x + Math.sin(t * 0.025 + phase) * 3
@@ -895,6 +711,37 @@ gl_FragColor=vec4(mix(vec3(.15,.22,.35),fogC(vd/dist,uSun),.7),a*.3);}`,
       cancelAnimationFrame(resizeFrame)
       resizeFrame = requestAnimationFrame(size)
     }
+    // Compile one material at a time so the browser can process input between steps.
+    const warmScene = new THREE.Scene()
+    S.traverse((object) => {
+      if (object instanceof THREE.Light) warmScene.add(object.clone())
+    })
+    const warmed = new Set<THREE.Material>()
+    const renderables: (THREE.Mesh | THREE.Points | THREE.Sprite)[] = []
+    S.traverse((object) => {
+      if (
+        object instanceof THREE.Mesh ||
+        object instanceof THREE.Points ||
+        object instanceof THREE.Sprite
+      )
+        renderables.push(object)
+    })
+    for (const object of renderables) {
+      const materials = Array.isArray(object.material)
+        ? object.material
+        : [object.material]
+      if (materials.every((material) => warmed.has(material))) continue
+      materials.forEach((material) => warmed.add(material))
+      const representative = object.clone(false)
+      warmScene.add(representative)
+      R.compile(warmScene, C)
+      warmScene.remove(representative)
+      await pause()
+    }
+    R.compile(sky.scene, C)
+    await pause()
+    R.compile(compositeScene, compositeCamera)
+    await pause()
     window.addEventListener('resize', onResize)
     window.visualViewport?.addEventListener('resize', onResize)
     const canvasObserver = new ResizeObserver(onResize)
@@ -903,9 +750,18 @@ gl_FragColor=vec4(mix(vec3(.15,.22,.35),fogC(vd/dist,uSun),.7),a*.3);}`,
     window.addEventListener('pointermove', onPointerMove, { passive: true })
     window.addEventListener('mountain-active', onActive)
     document.addEventListener('visibilitychange', onVisibility)
+    performance.mark('novagen-before-frame')
     size()
+    cv.dataset.ready = 'true'
+    performance.mark('novagen-scene-ready')
     if (live) animationId = requestAnimationFrame(loop)
+    let disposed = false
+    const warmPlanetTimer = window.setTimeout(() => {
+      void planet.prepare(R, () => disposed)
+    }, 200)
     return () => {
+      disposed = true
+      clearTimeout(warmPlanetTimer)
       cancelAnimationFrame(animationId)
       window.removeEventListener('resize', onResize)
       window.visualViewport?.removeEventListener('resize', onResize)
@@ -935,11 +791,9 @@ gl_FragColor=vec4(mix(vec3(.15,.22,.35),fogC(vd/dist,uSun),.7),a*.3);}`,
         }
       })
       resources.add(glowTex)
-      resources.add(et)
       resources.forEach((resource) => resource.dispose())
-      environmentTarget.dispose()
-      pm.dispose()
       R.dispose()
+      delete cv.dataset.ready
       tag.style.opacity = '0'
     }
   }

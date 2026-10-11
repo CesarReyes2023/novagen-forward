@@ -11,6 +11,16 @@
     />
   </head>
   <body>
+    <div class="scene-preview" aria-hidden="true">
+      <picture>
+        <source
+          media="(max-width: 860px)"
+          srcset="/mountain-preview-mobile.webp"
+        />
+        <img src="/mountain-preview.webp" alt="" fetchpriority="high" />
+      </picture>
+      <div class="preview-clouds"></div>
+    </div>
     <div id="root"></div>
     <script type="module" src="/src/main.tsx"></script>
   </body>

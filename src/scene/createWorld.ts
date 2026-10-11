@@ -3,7 +3,7 @@ import earthUrl from '../assets/maps/earth.svg'
 import { categoryOf, ventures } from '../data/portfolio'
 
 /** A second camera journey, rendered by the existing WebGL renderer. */
-export function createWorld() {
+export function createWorld(onTextureReady: () => void) {
   const scene = new THREE.Scene()
   const camera = new THREE.PerspectiveCamera(44, 1, 0.1, 100)
   const overlay = new THREE.Scene()
@@ -21,7 +21,7 @@ export function createWorld() {
   tilt.rotation.x = Math.PI / 12
   tilt.add(globe)
   scene.add(tilt)
-  const texture = new THREE.TextureLoader().load(earthUrl)
+  const texture = new THREE.TextureLoader().load(earthUrl, onTextureReady)
   texture.encoding = THREE.sRGBEncoding
   const sphere = new THREE.SphereGeometry(2.4, 64, 40)
   const material = new THREE.MeshPhongMaterial({
@@ -95,8 +95,77 @@ export function createWorld() {
     globe.add(pin)
     return pin
   })
+  const gridVertices: number[] = []
+  const globePoint = (lon: number, lat: number) => {
+    const a = THREE.MathUtils.degToRad(lon),
+      b = THREE.MathUtils.degToRad(lat)
+    return [
+      Math.cos(b) * Math.cos(a) * 2.405,
+      Math.sin(b) * 2.405,
+      -Math.cos(b) * Math.sin(a) * 2.405,
+    ]
+  }
+  for (let lat = -60; lat <= 60; lat += 30) {
+    for (let lon = -180; lon < 180; lon += 4)
+      gridVertices.push(...globePoint(lon, lat), ...globePoint(lon + 4, lat))
+  }
+  for (let lon = -180; lon < 180; lon += 30) {
+    for (let lat = -88; lat < 88; lat += 4)
+      gridVertices.push(...globePoint(lon, lat), ...globePoint(lon, lat + 4))
+  }
+  const gridGeometry = new THREE.BufferGeometry()
+  gridGeometry.setAttribute(
+    'position',
+    new THREE.Float32BufferAttribute(gridVertices, 3),
+  )
+  const gridMaterial = new THREE.LineBasicMaterial({
+    color: '#7dcce5',
+    transparent: true,
+    opacity: 0.12,
+    depthWrite: false,
+  })
+  globe.add(new THREE.LineSegments(gridGeometry, gridMaterial))
+  const haloGeometry = new THREE.RingGeometry(0.032, 0.046, 24)
+  const halos = pins.map((pin) => {
+    const halo = new THREE.Mesh(
+      haloGeometry,
+      new THREE.MeshBasicMaterial({
+        color: '#9bd6f7',
+        transparent: true,
+        depthWrite: false,
+      }),
+    )
+    halo.position.copy(pin.position)
+    halo.lookAt(pin.position.clone().multiplyScalar(2))
+    globe.add(halo)
+    return halo
+  })
+  let elapsed = 0
   let longitude = (-10 * Math.PI) / 180
   return {
+    async prepare(renderer: THREE.WebGLRenderer, cancelled: () => boolean) {
+      const warm = new THREE.Scene()
+      scene.traverse((object) => {
+        if (object instanceof THREE.Light) warm.add(object.clone())
+      })
+      const seen = new Set<THREE.Material>()
+      const objects: THREE.Object3D[] = []
+      scene.traverse((object) => {
+        if ('material' in object) objects.push(object)
+      })
+      for (const object of objects) {
+        await new Promise((resolve) => setTimeout(resolve, 0))
+        if (cancelled()) return
+        const material = (object as THREE.Mesh).material
+        const materials = Array.isArray(material) ? material : [material]
+        if (materials.every((value) => seen.has(value))) continue
+        materials.forEach((value) => seen.add(value))
+        const copy = object.clone(false)
+        warm.add(copy)
+        renderer.compile(warm, camera)
+        warm.remove(copy)
+      }
+    },
     render(
       renderer: THREE.WebGLRenderer,
       progress: number,
@@ -107,6 +176,7 @@ export function createWorld() {
       width: number,
       height: number,
     ) {
+      elapsed = reduced ? 0 : elapsed + dt
       const ease = THREE.MathUtils.smoothstep(progress, 0.08, 0.88)
       const alpha = reduced
         ? progress > 0.25
@@ -147,6 +217,7 @@ export function createWorld() {
         : 1
       tilt.scale.setScalar(fit)
       material.opacity = alpha
+      gridMaterial.opacity = alpha * 0.12
       atmosphereMaterial.uniforms.opacity.value = alpha
       pins.forEach((pin, i) => {
         const on = active < 0 || projects[i].includes(active)
@@ -157,6 +228,9 @@ export function createWorld() {
             : categoryOf(ventures[active].categoryId).color,
         )
         pin.scale.setScalar(on ? 1.6 : 1)
+        halos[i].material.color.copy(pin.material.color)
+        halos[i].material.opacity = alpha * (on ? 0.6 : 0.1)
+        halos[i].scale.setScalar(1 + 0.12 * Math.sin(elapsed * 1.6 + i))
       })
       veilMaterial.opacity = reduced
         ? alpha
@@ -180,6 +254,10 @@ export function createWorld() {
       veilMaterial.dispose()
       starGeometry.dispose()
       starMaterial.dispose()
+      gridGeometry.dispose()
+      gridMaterial.dispose()
+      haloGeometry.dispose()
+      halos.forEach((halo) => halo.material.dispose())
     },
   }
 }
