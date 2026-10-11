@@ -68,7 +68,7 @@ export function createMountain(
   try {
     R = new THREE.WebGLRenderer({
       canvas: cv,
-      antialias: !mob0,
+      antialias: true,
       powerPreference: 'high-performance',
     })
   } catch {
@@ -77,7 +77,10 @@ export function createMountain(
 
   {
     const V3 = THREE.Vector3
-    let pixelRatio = Math.min(devicePixelRatio, mob0 ? 1 : 1.5)
+    // Keep a crisp drawing buffer without restoring the expensive mobile effects.
+    const preferredRatio = Math.min(devicePixelRatio, mob0 ? 1.75 : 1.5)
+    const minimumRatio = Math.min(devicePixelRatio, mob0 ? 1.25 : 1.5)
+    let pixelRatio = preferredRatio
     R.setPixelRatio(pixelRatio)
     R.outputEncoding = THREE.sRGBEncoding
     R.setClearColor(0x050a14)
@@ -133,7 +136,7 @@ export function createMountain(
       return t * t * (3 - 2 * t)
     }
     const SZ = 110,
-      N = mob0 ? 96 : 320,
+      N = mob0 ? 144 : 320,
       G = N + 1,
       hf = new Float32Array(G * G)
     function hAt(x: number, z: number) {
@@ -661,7 +664,9 @@ gl_FragColor=vec4(mix(vec3(.15,.22,.35),fogC(vd/dist,uSun),.7),a*.3);}`,
     )
     let lastFrame = 0,
       lastScroll = 0,
-      slowFrames = 0
+      slowFrames = 0,
+      fastFrames = 0,
+      lastQualityChange = 0
     let viewWidth = innerWidth,
       viewHeight = innerHeight
     const viewportObserver = new ResizeObserver(() => {
@@ -751,13 +756,25 @@ gl_FragColor=vec4(mix(vec3(.15,.22,.35),fogC(vd/dist,uSun),.7),a*.3);}`,
         ms - lastScroll < 250 || Math.abs(us - scrollY / scrollRange) > 0.001
       const interval = mob0 && !scrolling ? 1000 / 30 : 0
       if (elapsed >= interval) {
-        if (mob0 && scrolling && lastFrame && elapsed > 25) slowFrames++
-        else slowFrames = Math.max(0, slowFrames - 1)
-        if (slowFrames >= 30 && pixelRatio > 0.65) {
-          pixelRatio = Math.max(0.65, pixelRatio - 0.15)
-          R.setPixelRatio(pixelRatio)
-          R.setSize(viewWidth, viewHeight, false)
-          slowFrames = 0
+        if (mob0 && scrolling && lastFrame) {
+          slowFrames =
+            elapsed > 25 ? slowFrames + 1 : Math.max(0, slowFrames - 1)
+          fastFrames = elapsed < 20 ? fastFrames + 1 : 0
+          const canChange = ms - lastQualityChange > 5000
+          const decrease =
+            canChange && slowFrames >= 45 && pixelRatio > minimumRatio
+          const increase =
+            canChange && fastFrames >= 180 && pixelRatio < preferredRatio
+          if (decrease || increase) {
+            pixelRatio = decrease
+              ? Math.max(minimumRatio, pixelRatio - 0.25)
+              : Math.min(preferredRatio, pixelRatio + 0.25)
+            R.setPixelRatio(pixelRatio)
+            R.setSize(viewWidth, viewHeight, false)
+            slowFrames = 0
+            fastFrames = 0
+            lastQualityChange = ms
+          }
         }
         frame(ms)
         lastFrame = ms
