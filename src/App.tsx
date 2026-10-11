@@ -267,12 +267,11 @@ export default function App() {
             <div className="glass half reveal">
               <p className="eye">Our reach</p>
               <h2 className="big">
-                Rooted in Central America. Built for the Global Majority.
+                Based in New York. Built for the Global Majority.
               </h2>
               <p className="lead">
-                With bases in New York City and El Salvador, our portfolio
-                connects local challenges with opportunities across Latin
-                America and Ghana.
+                Based in New York City, our portfolio connects local challenges
+                with opportunities across Latin America and Ghana.
               </p>
               <div className="places">
                 {[
@@ -284,7 +283,7 @@ export default function App() {
                   'Honduras',
                   'Ghana',
                 ].map((place, i) => (
-                  <span key={place} className={i < 2 ? 'hq' : undefined}>
+                  <span key={place} className={i === 0 ? 'hq' : undefined}>
                     {place}
                   </span>
                 ))}
@@ -309,9 +308,7 @@ export default function App() {
                 explore what we can build together.
               </p>
               <a href={`mailto:${company.email}`}>{company.email}</a>
-              <p className="lead contact-location">
-                New York City · El Salvador
-              </p>
+              <p className="lead contact-location">New York City</p>
               <div className="fine">
                 © NovaGen Forward. All rights reserved.
               </div>
