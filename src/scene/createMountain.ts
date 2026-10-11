@@ -660,7 +660,7 @@ gl_FragColor=vec4(mix(vec3(.15,.22,.35),fogC(vd/dist,uSun),.7),a*.3);}`,
         P(1, 0.74, -1),
         P(0, 0.9, -2),
         P(0, 1.0, -6),
-        P(0, 1.08, -10),
+        new V3(PK.x, PK.y + 1.9, PK.z),
       ],
       false,
       'centripetal',
@@ -670,10 +670,19 @@ gl_FragColor=vec4(mix(vec3(.15,.22,.35),fogC(vd/dist,uSun),.7),a*.3);}`,
       my = 0,
       us = 0
     const live = !reduce
-    let scrollRange = Math.max(
-      1,
-      document.documentElement.scrollHeight - innerHeight,
-    )
+    const products = document.getElementById('products')
+    const world = document.querySelector('.solutions-world')
+    let coveredAt = Infinity
+    const endOfJourney = () => {
+      coveredAt = world ? world.getBoundingClientRect().top + scrollY : Infinity
+      return Math.max(
+        1,
+        products
+          ? products.getBoundingClientRect().top + scrollY
+          : document.documentElement.scrollHeight - innerHeight,
+      )
+    }
+    let scrollRange = endOfJourney()
     let lastFrame = 0,
       lastScroll = 0,
       slowFrames = 0,
@@ -682,10 +691,7 @@ gl_FragColor=vec4(mix(vec3(.15,.22,.35),fogC(vd/dist,uSun),.7),a*.3);}`,
     let viewWidth = innerWidth,
       viewHeight = innerHeight
     const viewportObserver = new ResizeObserver(() => {
-      scrollRange = Math.max(
-        1,
-        document.documentElement.scrollHeight - innerHeight,
-      )
+      scrollRange = endOfJourney()
     })
     viewportObserver.observe(document.documentElement)
     function size() {
@@ -711,7 +717,7 @@ gl_FragColor=vec4(mix(vec3(.15,.22,.35),fogC(vd/dist,uSun),.7),a*.3);}`,
       )
       viewWidth = w
       viewHeight = h
-      scrollRange = Math.max(1, document.documentElement.scrollHeight - h)
+      scrollRange = endOfJourney()
       R.setSize(w, h, false)
       C.aspect = w / h
       C.updateProjectionMatrix()
@@ -722,6 +728,12 @@ gl_FragColor=vec4(mix(vec3(.15,.22,.35),fogC(vd/dist,uSun),.7),a*.3);}`,
       frame(performance.now(), true)
     }
     function frame(ms: number, snap = false) {
+      const covered = scrollY >= coveredAt - 1
+      cv.style.visibility = covered ? 'hidden' : 'visible'
+      if (covered) {
+        tag.style.opacity = '0'
+        return
+      }
       const act = getActive()
       const t = reduce ? 0 : ms * 0.001,
         dh = scrollRange,
@@ -730,6 +742,12 @@ gl_FragColor=vec4(mix(vec3(.15,.22,.35),fogC(vd/dist,uSun),.7),a*.3);}`,
         ? Math.min(Math.max((ms - lastFrame) / 1000, 0), 0.05)
         : 1 / 60
       us = snap || !live ? u : us + (u - us) * (1 - Math.exp(-dt * 7))
+      if (viewWidth >= 900) {
+        // Recenter the final shot as the introductory panels leave the view.
+        C.projectionMatrix.elements[8] =
+          -0.3 * (1 - THREE.MathUtils.smoothstep(us, 0.85, 1))
+        C.projectionMatrixInverse.copy(C.projectionMatrix).invert()
+      }
       const p = CP.getPoint(us),
         q = CT.getPoint(us)
       if (C.aspect < 0.85) {
@@ -766,7 +784,7 @@ gl_FragColor=vec4(mix(vec3(.15,.22,.35),fogC(vd/dist,uSun),.7),a*.3);}`,
         b.gl.material.opacity += (op - b.gl.material.opacity) * 0.12
         b.base.material.opacity = b.gl.material.opacity
       })
-      if (act >= 0) {
+      if (act >= 0 && scrollY < scrollRange) {
         const v = BE[act].top.clone().project(C)
         const vis = v.z < 1 && Math.abs(v.x) < 1.1
         tag.style.opacity = vis ? '1' : '0'
@@ -791,9 +809,14 @@ gl_FragColor=vec4(mix(vec3(.15,.22,.35),fogC(vd/dist,uSun),.7),a*.3);}`,
     const loop = (ms: number) => {
       const elapsed = ms - lastFrame
       const scrolling =
-        ms - lastScroll < 250 || Math.abs(us - scrollY / scrollRange) > 0.001
+        ms - lastScroll < 250 ||
+        Math.abs(us - Math.min(1, scrollY / scrollRange)) > 0.001
       const interval = mob0 && !scrolling ? 1000 / 30 : 0
-      if (elapsed >= interval) {
+      // Products cover the scene after the summit: stop GPU work until returning.
+      const covered = scrollY >= coveredAt - 1
+      cv.style.visibility = covered ? 'hidden' : 'visible'
+      if (covered) tag.style.opacity = '0'
+      if (!covered && elapsed >= interval) {
         if (mob0 && scrolling && lastFrame) {
           slowFrames =
             elapsed > 25 ? slowFrames + 1 : Math.max(0, slowFrames - 1)

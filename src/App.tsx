@@ -8,6 +8,7 @@ import {
 } from './data/portfolio'
 import { useReveal } from './hooks/useReveal'
 import ProductLogo from './components/ProductLogo'
+import SolutionsGlobe from './components/SolutionsGlobe'
 
 const MountainScene = lazy(() => import('./components/MountainScene'))
 const colorStyle = (color: string) => ({ '--c': color }) as CSSProperties
@@ -151,79 +152,86 @@ export default function App() {
           </div>
         </section>
         <section id="products">
-          <div className="wrap">
-            <div className="glass half products-panel reveal">
-              <p className="eye">Our solutions</p>
-              <h2 className="big">Technology built around real needs.</h2>
-              <p className="lead product-intro">
-                Six projects across five focus areas. Choose a logo to discover
-                the challenge it addresses and follow its light on the mountain.
-              </p>
-              {ventures.map((venture, index) => {
-                const category = categoryOf(venture.categoryId)
-                const open = selected === index
-                return (
-                  <div
-                    key={venture.id}
-                    className={`row${open ? ' open' : ''}`}
-                    style={colorStyle(category.color)}
-                    onMouseEnter={() => setHovered(index)}
-                    onMouseLeave={() => setHovered(-1)}
-                  >
-                    <button
-                      type="button"
-                      id={`product-${venture.id}`}
-                      aria-label={venture.name}
-                      aria-expanded={open}
-                      aria-controls={`detail-${venture.id}`}
-                      onClick={() => {
-                        setSelected(open ? -1 : index)
-                        setHovered(-1)
-                      }}
-                      onFocus={() => setHovered(index)}
-                      onBlur={() => setHovered(-1)}
-                    >
-                      <span className="n">0{index + 1}</span>
-                      <span className="product-identity">
-                        <ProductLogo id={venture.id} src={venture.logo} />
-                      </span>
-                      <span className="t">
-                        <i className="dot" aria-hidden="true" />
-                        {category.title.split(' &')[0]}
-                      </span>
-                      <span className="pl" aria-hidden="true" />
-                    </button>
+          <div className="summit-arrival" aria-hidden="true">
+            <span>From possibility to impact</span>
+          </div>
+          <div className="solutions-world">
+            <div className="wrap solutions-layout">
+              <SolutionsGlobe active={selected >= 0 ? selected : hovered} />
+              <div className="glass half products-panel reveal">
+                <p className="eye">Our solutions</p>
+                <h2 className="big">Technology built around real needs.</h2>
+                <p className="lead product-intro">
+                  Six projects across five focus areas. Choose a logo to
+                  discover the challenge it addresses and explore the
+                  communities it serves.
+                </p>
+                {ventures.map((venture, index) => {
+                  const category = categoryOf(venture.categoryId)
+                  const open = selected === index
+                  return (
                     <div
-                      className="d"
-                      id={`detail-${venture.id}`}
-                      role="region"
-                      aria-labelledby={`product-${venture.id}`}
-                      aria-hidden={!open}
+                      key={venture.id}
+                      className={`row${open ? ' open' : ''}`}
+                      style={colorStyle(category.color)}
+                      onMouseEnter={() => setHovered(index)}
+                      onMouseLeave={() => setHovered(-1)}
                     >
-                      <div>
-                        <div className="product-details">
-                          <h3>{venture.tagline}</h3>
-                          <dl>
-                            <div>
-                              <dt>The challenge</dt>
-                              <dd>{venture.challenge}</dd>
-                            </div>
-                            <div>
-                              <dt>The solution</dt>
-                              <dd>{venture.description}</dd>
-                            </div>
-                            <div>
-                              <dt>Who it serves</dt>
-                              <dd>{venture.audience}</dd>
-                            </div>
-                          </dl>
-                          <span className="tag">{venture.status}</span>
+                      <button
+                        type="button"
+                        id={`product-${venture.id}`}
+                        aria-label={venture.name}
+                        aria-expanded={open}
+                        aria-controls={`detail-${venture.id}`}
+                        onClick={() => {
+                          setSelected(open ? -1 : index)
+                          setHovered(-1)
+                        }}
+                        onFocus={() => setHovered(index)}
+                        onBlur={() => setHovered(-1)}
+                      >
+                        <span className="n">0{index + 1}</span>
+                        <span className="product-identity">
+                          <ProductLogo id={venture.id} src={venture.logo} />
+                        </span>
+                        <span className="t">
+                          <i className="dot" aria-hidden="true" />
+                          {category.title.split(' &')[0]}
+                        </span>
+                        <span className="pl" aria-hidden="true" />
+                      </button>
+                      <div
+                        className="d"
+                        id={`detail-${venture.id}`}
+                        role="region"
+                        aria-labelledby={`product-${venture.id}`}
+                        aria-hidden={!open}
+                      >
+                        <div>
+                          <div className="product-details">
+                            <h3>{venture.tagline}</h3>
+                            <dl>
+                              <div>
+                                <dt>The challenge</dt>
+                                <dd>{venture.challenge}</dd>
+                              </div>
+                              <div>
+                                <dt>The solution</dt>
+                                <dd>{venture.description}</dd>
+                              </div>
+                              <div>
+                                <dt>Who it serves</dt>
+                                <dd>{venture.audience}</dd>
+                              </div>
+                            </dl>
+                            <span className="tag">{venture.status}</span>
+                          </div>
                         </div>
                       </div>
                     </div>
-                  </div>
-                )
-              })}
+                  )
+                })}
+              </div>
             </div>
           </div>
         </section>
