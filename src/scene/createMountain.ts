@@ -60,20 +60,25 @@ export function createMountain(
     ],
   ]
   const reduce = matchMedia('(prefers-reduced-motion:reduce)').matches
+  const mob0 = innerWidth < 860 || matchMedia('(pointer: coarse)').matches
   let R: THREE.WebGLRenderer
   const resources = new Set<
     THREE.BufferGeometry | THREE.Material | THREE.Texture
   >()
   try {
-    R = new THREE.WebGLRenderer({ canvas: cv, antialias: true })
+    R = new THREE.WebGLRenderer({
+      canvas: cv,
+      antialias: !mob0,
+      powerPreference: 'high-performance',
+    })
   } catch {
     return () => {}
   }
 
   {
-    const V3 = THREE.Vector3,
-      mob0 = innerWidth < 860
-    R.setPixelRatio(Math.min(devicePixelRatio, mob0 ? 1.5 : 2))
+    const V3 = THREE.Vector3
+    let pixelRatio = Math.min(devicePixelRatio, mob0 ? 1 : 1.5)
+    R.setPixelRatio(pixelRatio)
     R.outputEncoding = THREE.sRGBEncoding
     R.setClearColor(0x050a14)
     const S = new THREE.Scene(),
@@ -128,7 +133,7 @@ export function createMountain(
       return t * t * (3 - 2 * t)
     }
     const SZ = 110,
-      N = mob0 ? 280 : 400,
+      N = mob0 ? 96 : 320,
       G = N + 1,
       hf = new Float32Array(G * G)
     function hAt(x: number, z: number) {
@@ -220,8 +225,8 @@ export function createMountain(
         nor[k * 3 + 1] = 1 / nl
         nor[k * 3 + 2] = nz / nl
         let oc = 0
-        for (let s = 1; s <= 64; s++) {
-          const d = s * 0.9,
+        for (let s = 1; s <= (mob0 ? 20 : 64); s++) {
+          const d = s * (mob0 ? 2.8 : 0.9),
             o = hs(x + sdx * d, z + sdz * d) - (y + slope * d)
           if (o > oc) oc = o
         }
@@ -276,7 +281,7 @@ export function createMountain(
     const WL = 0.34
     const NZ = `float hs_(vec2 p){return fract(sin(dot(p,vec2(127.1,311.7)))*43758.5453);}
 float n2(vec2 p){vec2 i=floor(p),f=fract(p);f=f*f*(3.-2.*f);return mix(mix(hs_(i),hs_(i+vec2(1.,0.)),f.x),mix(hs_(i+vec2(0.,1.)),hs_(i+vec2(1.,1.)),f.x),f.y);}
-float fb(vec2 p){float a=.5,s=0.;for(int i=0;i<5;i++){s+=a*n2(p);p=p*2.03+7.1;a*=.5;}return s;}
+float fb(vec2 p){float a=.5,s=0.;for(int i=0;i<${mob0 ? 3 : 5};i++){s+=a*n2(p);p=p*2.03+7.1;a*=.5;}return s;}
 vec3 skyC(vec3 d,vec3 sun){float y=max(d.y,0.);vec3 hor=vec3(.055,.085,.16),mid=vec3(.015,.03,.075),top=vec3(.003,.008,.025);
 vec3 c=mix(hor,mid,smoothstep(0.,.25,y));c=mix(c,top,smoothstep(.18,.85,y));float s=max(dot(d,sun),0.);
 return c+vec3(.25,.38,.65)*pow(s,12.)*.16+vec3(.65,.8,1.)*pow(s,180.)*.35;}
@@ -305,6 +310,14 @@ col+=vec3(1.,.8,.6)*pow(max(dot(reflect(-uSun,N),-vd),0.),12.)*snow*vSh*.35;
 float fogF=1.-exp(-dist*.0062),mist=exp(-max(vW.y-1.5,0.)*.3)*(1.-exp(-dist*.02))*.5;
 col=mix(col,fogC(vd,uSun),clamp(fogF+mist,0.,.9));
 col=pow(1.-exp(-col*1.3),vec3(1.12));gl_FragColor=vec4(col,1.);}`
+
+    // Bake lighting per vertex on phones instead of sampling noise per pixel.
+    const mobileVertex = `attribute float aSh,aAo; uniform vec3 uSun; varying vec3 vColor,vWorld;
+      void main(){vec3 n=normalize(normal);float snow=smoothstep(1.,4.,position.y)*(.75+.25*smoothstep(.05,.65,n.y));
+      vec3 albedo=mix(vec3(.12,.15,.2),vec3(.86,.92,1.),snow);
+      vec3 light=vec3(.4,.6,1.)*1.05*max(dot(n,uSun),0.)*aSh+vec3(.09,.15,.29)*(.65+.35*n.y)*.8*aAo;
+      vColor=pow(1.-exp(-albedo*light*1.3),vec3(1.12));vec4 world=modelMatrix*vec4(position,1.);vWorld=world.xyz;gl_Position=projectionMatrix*viewMatrix*world;}`
+    const mobileFragment = `varying vec3 vColor,vWorld;void main(){float fog=1.-exp(-length(vWorld-cameraPosition)*.0062);gl_FragColor=vec4(mix(vColor,vec3(.045,.075,.14),fog),1.);}`
     const mk = (m: number) =>
       new THREE.ShaderMaterial({
         uniforms: {
@@ -312,15 +325,17 @@ col=pow(1.-exp(-col*1.3),vec3(1.12));gl_FragColor=vec4(col,1.);}`
           uMirror: { value: m },
           uWL: { value: WL },
         },
-        vertexShader: TV,
-        fragmentShader: TF,
+        vertexShader: mob0 ? mobileVertex : TV,
+        fragmentShader: mob0 ? mobileFragment : TF,
       })
     const T1 = new THREE.Mesh(tg, mk(0)),
       T2 = new THREE.Mesh(tg, mk(1))
     T2.scale.y = -1
     T2.position.y = 2 * WL
     T1.frustumCulled = T2.frustumCulled = false
-    S.add(T2, T1)
+    S.add(T1)
+    if (!mob0) S.add(T2)
+    else resources.add(T2.material)
     /* ---- sky, lake, mist, snow ---- */
     const sky = new THREE.Mesh(
       new THREE.SphereGeometry(600, 32, 16),
@@ -369,7 +384,7 @@ gl_FragColor=vec4(1.-exp(-c*1.2),1.);}`,
         }
       `,
     })
-    const clouds = Array.from({ length: mob0 ? 18 : 30 }, (_, i) => {
+    const clouds = Array.from({ length: mob0 ? 0 : 18 }, (_, i) => {
       const angle = i * 2.39996,
         radius = 32 + (i % 5) * 8
       const cloud = new THREE.Mesh(cloudGeometry, cloudMaterial)
@@ -400,8 +415,11 @@ float dist=length(vW-cameraPosition);c=mix(c,fogC(-V,uSun),(1.-exp(-dist*.0062))
     )
     lake.rotation.x = -Math.PI / 2
     lake.position.y = WL
+    if (mob0)
+      lake.material.fragmentShader = `uniform float uT; varying vec3 vW;
+      void main(){float ripple=sin(vW.x*1.8+uT*.25)*sin(vW.z*2.2-uT*.2);float f=1.-exp(-length(vW-cameraPosition)*.009);vec3 col=mix(vec3(.015,.035,.065),vec3(.055,.085,.14),f);gl_FragColor=vec4(col+ripple*.006,.94);}`
     S.add(lake)
-    const mists = [1.3, 3.1, 5.6].map((y, n) => {
+    const mists = (mob0 ? [] : [1.3, 3.1, 5.6]).map((y, n) => {
       const m = new THREE.Mesh(
         new THREE.PlaneGeometry(190, 190),
         new THREE.ShaderMaterial({
@@ -428,7 +446,7 @@ gl_FragColor=vec4(mix(vec3(.15,.22,.35),fogC(vd/dist,uSun),.7),a*.3);}`,
       S.add(m)
       return m
     })
-    const NS = mob0 ? 2200 : 4800,
+    const NS = mob0 ? 550 : 3200,
       sp = new Float32Array(NS * 3),
       ss = new Float32Array(NS)
     for (let i = 0; i < NS; i++) {
@@ -532,8 +550,8 @@ gl_FragColor=vec4(mix(vec3(.15,.22,.35),fogC(vd/dist,uSun),.7),a*.3);}`,
         bevelEnabled: true,
         bevelThickness: 5,
         bevelSize: 3.5,
-        bevelSegments: 5,
-        curveSegments: 12,
+        bevelSegments: mob0 ? 2 : 5,
+        curveSegments: mob0 ? 5 : 12,
       })
       g.translate(0, 0, -9)
       M.add(new THREE.Mesh(g, p[1] === '#88CCF5' ? blue : silver))
@@ -637,9 +655,28 @@ gl_FragColor=vec4(mix(vec3(.15,.22,.35),fogC(vd/dist,uSun),.7),a*.3);}`,
       my = 0,
       us = 0
     const live = !reduce
+    let scrollRange = Math.max(
+      1,
+      document.documentElement.scrollHeight - innerHeight,
+    )
+    let lastFrame = 0,
+      lastScroll = 0,
+      slowFrames = 0
+    let viewWidth = innerWidth,
+      viewHeight = innerHeight
+    const viewportObserver = new ResizeObserver(() => {
+      scrollRange = Math.max(
+        1,
+        document.documentElement.scrollHeight - innerHeight,
+      )
+    })
+    viewportObserver.observe(document.documentElement)
     function size() {
       const w = innerWidth,
         h = innerHeight
+      viewWidth = w
+      viewHeight = h
+      scrollRange = Math.max(1, document.documentElement.scrollHeight - h)
       R.setSize(w, h, false)
       C.aspect = w / h
       C.updateProjectionMatrix()
@@ -652,9 +689,12 @@ gl_FragColor=vec4(mix(vec3(.15,.22,.35),fogC(vd/dist,uSun),.7),a*.3);}`,
     function frame(ms: number, snap = false) {
       const act = getActive()
       const t = reduce ? 0 : ms * 0.001,
-        dh = document.documentElement.scrollHeight - innerHeight,
+        dh = scrollRange,
         u = dh > 0 ? Math.min(1, Math.max(0, scrollY / dh)) : 0
-      us = snap || !live ? u : us + (u - us) * 0.06
+      const dt = lastFrame
+        ? Math.min(Math.max((ms - lastFrame) / 1000, 0), 0.05)
+        : 1 / 60
+      us = snap || !live ? u : us + (u - us) * (1 - Math.exp(-dt * 7))
       const p = CP.getPoint(us),
         q = CT.getPoint(us)
       if (C.aspect < 0.85) {
@@ -706,25 +746,47 @@ gl_FragColor=vec4(mix(vec3(.15,.22,.35),fogC(vd/dist,uSun),.7),a*.3);}`,
 
     let animationId = 0
     const loop = (ms: number) => {
-      frame(ms)
+      const elapsed = ms - lastFrame
+      const scrolling =
+        ms - lastScroll < 250 || Math.abs(us - scrollY / scrollRange) > 0.001
+      const interval = mob0 && !scrolling ? 1000 / 30 : 0
+      if (elapsed >= interval) {
+        if (mob0 && scrolling && lastFrame && elapsed > 25) slowFrames++
+        else slowFrames = Math.max(0, slowFrames - 1)
+        if (slowFrames >= 30 && pixelRatio > 0.65) {
+          pixelRatio = Math.max(0.65, pixelRatio - 0.15)
+          R.setPixelRatio(pixelRatio)
+          R.setSize(viewWidth, viewHeight, false)
+          slowFrames = 0
+        }
+        frame(ms)
+        lastFrame = ms
+      }
       animationId = requestAnimationFrame(loop)
     }
     const onScroll = () => {
+      lastScroll = performance.now()
       if (!live) frame(0, true)
     }
     const onPointerMove = (event: PointerEvent) => {
-      if (reduce) return
+      if (reduce || mob0) return
       mx = (event.clientX / innerWidth) * 2 - 1
       my = (event.clientY / innerHeight) * 2 - 1
     }
     const onVisibility = () => {
       cancelAnimationFrame(animationId)
+      lastFrame = 0
       if (!document.hidden && live) animationId = requestAnimationFrame(loop)
     }
     const onActive = () => {
       if (!live) frame(0, true)
     }
-    window.addEventListener('resize', size)
+    let resizeFrame = 0
+    const onResize = () => {
+      cancelAnimationFrame(resizeFrame)
+      resizeFrame = requestAnimationFrame(size)
+    }
+    window.addEventListener('resize', onResize)
     window.addEventListener('scroll', onScroll, { passive: true })
     window.addEventListener('pointermove', onPointerMove, { passive: true })
     window.addEventListener('mountain-active', onActive)
@@ -733,7 +795,11 @@ gl_FragColor=vec4(mix(vec3(.15,.22,.35),fogC(vd/dist,uSun),.7),a*.3);}`,
     if (live) animationId = requestAnimationFrame(loop)
     return () => {
       cancelAnimationFrame(animationId)
-      window.removeEventListener('resize', size)
+      window.removeEventListener('resize', onResize)
+      cancelAnimationFrame(resizeFrame)
+      viewportObserver.disconnect()
+      resources.add(cloudGeometry)
+      resources.add(cloudMaterial)
       window.removeEventListener('scroll', onScroll)
       window.removeEventListener('pointermove', onPointerMove)
       window.removeEventListener('mountain-active', onActive)
