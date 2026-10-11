@@ -1,0 +1,185 @@
+import * as THREE from 'three'
+import earthUrl from '../assets/maps/earth.svg'
+import { categoryOf, ventures } from '../data/portfolio'
+
+/** A second camera journey, rendered by the existing WebGL renderer. */
+export function createWorld() {
+  const scene = new THREE.Scene()
+  const camera = new THREE.PerspectiveCamera(44, 1, 0.1, 100)
+  const overlay = new THREE.Scene()
+  const overlayCamera = new THREE.Camera()
+  const veilMaterial = new THREE.MeshBasicMaterial({
+    color: new THREE.Color('#020713').convertSRGBToLinear(),
+    transparent: true,
+    depthTest: false,
+    depthWrite: false,
+  })
+  const veilGeometry = new THREE.PlaneGeometry(2, 2)
+  overlay.add(new THREE.Mesh(veilGeometry, veilMaterial))
+  const globe = new THREE.Group()
+  const tilt = new THREE.Group()
+  tilt.rotation.x = Math.PI / 12
+  tilt.add(globe)
+  scene.add(tilt)
+  const texture = new THREE.TextureLoader().load(earthUrl)
+  texture.encoding = THREE.sRGBEncoding
+  const sphere = new THREE.SphereGeometry(2.4, 64, 40)
+  const material = new THREE.MeshPhongMaterial({
+    map: texture,
+    shininess: 18,
+    specular: '#162a36',
+    transparent: true,
+  })
+  globe.add(new THREE.Mesh(sphere, material))
+  scene.add(new THREE.AmbientLight('#88c9f0', 0.85))
+  const sun = new THREE.DirectionalLight('#d3f5ff', 1.3)
+  sun.position.set(-4, 5, 7)
+  scene.add(sun)
+  const atmosphereMaterial = new THREE.ShaderMaterial({
+    transparent: true,
+    depthWrite: false,
+    side: THREE.BackSide,
+    blending: THREE.AdditiveBlending,
+    uniforms: { opacity: { value: 0 } },
+    vertexShader:
+      'varying vec3 n; varying vec3 v; void main(){vec4 p=modelViewMatrix*vec4(position,1.);n=normalize(normalMatrix*normal);v=normalize(-p.xyz);gl_Position=projectionMatrix*p;}',
+    fragmentShader:
+      'varying vec3 n; varying vec3 v; uniform float opacity; void main(){float rim=pow(max(0.,1.+dot(normalize(n),normalize(v))),3.);gl_FragColor=vec4(.2,.65,1.,rim*.45*opacity);}',
+  })
+  const atmosphere = new THREE.Mesh(sphere, atmosphereMaterial)
+  atmosphere.scale.setScalar(1.015)
+  tilt.add(atmosphere)
+  const starGeometry = new THREE.BufferGeometry()
+  const starPositions = new Float32Array(360 * 3)
+  let seed = 71
+  const random = () => (seed = (seed * 1664525 + 1013904223) >>> 0) / 4294967296
+  for (let i = 0; i < starPositions.length; i += 3) {
+    starPositions[i] = (random() - 0.5) * 60
+    starPositions[i + 1] = (random() - 0.5) * 45
+    starPositions[i + 2] = -10 - random() * 25
+  }
+  starGeometry.setAttribute(
+    'position',
+    new THREE.BufferAttribute(starPositions, 3),
+  )
+  const starMaterial = new THREE.ShaderMaterial({
+    transparent: true,
+    depthWrite: false,
+    uniforms: { opacity: { value: 0 }, ratio: { value: 1 } },
+    vertexShader:
+      'uniform float ratio; void main(){gl_Position=projectionMatrix*modelViewMatrix*vec4(position,1.);gl_PointSize=1.8*ratio;}',
+    fragmentShader:
+      'uniform float opacity; void main(){float a=1.-smoothstep(.15,.5,length(gl_PointCoord-.5));gl_FragColor=vec4(.65,.8,1.,a*opacity*.65);}',
+  })
+  scene.add(new THREE.Points(starGeometry, starMaterial))
+  const pinGeometry = new THREE.SphereGeometry(0.018, 8, 6)
+  const locations = [
+    [-89.2, 13.7],
+    [-99.1, 19.4],
+    [-90.5, 14.6],
+    [-87.2, 14.1],
+    [-74.1, 4.7],
+    [-0.2, 5.6],
+  ]
+  const projects = [[0, 1, 4], [1], [1], [1], [1], [5]]
+  const pins = locations.map(([lon, lat]) => {
+    const a = THREE.MathUtils.degToRad(lon),
+      b = THREE.MathUtils.degToRad(lat)
+    const pin = new THREE.Mesh(
+      pinGeometry,
+      new THREE.MeshBasicMaterial({ color: '#bcefff', transparent: true }),
+    )
+    pin.position
+      .set(Math.cos(b) * Math.cos(a), Math.sin(b), -Math.cos(b) * Math.sin(a))
+      .multiplyScalar(2.425)
+    globe.add(pin)
+    return pin
+  })
+  let longitude = (-10 * Math.PI) / 180
+  return {
+    render(
+      renderer: THREE.WebGLRenderer,
+      progress: number,
+      content: number,
+      active: number,
+      dt: number,
+      reduced: boolean,
+      width: number,
+      height: number,
+    ) {
+      const ease = THREE.MathUtils.smoothstep(progress, 0.08, 0.88)
+      const alpha = reduced
+        ? progress > 0.25
+          ? 1
+          : 0
+        : THREE.MathUtils.smoothstep(progress, 0.16, 0.36)
+      const mobile = width < 860
+      camera.aspect = width / height
+      camera.updateProjectionMatrix()
+      camera.position.set(
+        0,
+        0,
+        reduced ? 8.5 : THREE.MathUtils.lerp(3, mobile ? 10 : 8.5, ease),
+      )
+      camera.lookAt(0, 0, 0)
+      const targetLongitude = THREE.MathUtils.degToRad(
+        active === 5 ? -89.8 : -10 + content * 7,
+      )
+      longitude +=
+        (targetLongitude - longitude) * (reduced ? 1 : 1 - Math.exp(-dt * 5))
+      globe.rotation.y = longitude + (reduced ? 0 : (1 - ease) * 1.3)
+      globe.rotation.z = reduced ? 0 : (1 - ease) * -0.25
+      const settle = THREE.MathUtils.smoothstep(progress, 0.65, 1)
+      const halfWidth =
+        camera.position.z *
+        Math.tan(THREE.MathUtils.degToRad(22)) *
+        camera.aspect
+      tilt.position.set(
+        mobile ? 0 : halfWidth * 0.46 * settle,
+        mobile ? 0.85 * settle : 0,
+        0,
+      )
+      const fit = mobile
+        ? Math.min(
+            1,
+            (10 * Math.tan(THREE.MathUtils.degToRad(22)) * camera.aspect) / 2.7,
+          )
+        : 1
+      tilt.scale.setScalar(fit)
+      material.opacity = alpha
+      atmosphereMaterial.uniforms.opacity.value = alpha
+      pins.forEach((pin, i) => {
+        const on = active < 0 || projects[i].includes(active)
+        pin.material.opacity = alpha * (on ? 1 : 0.2)
+        pin.material.color.set(
+          active < 0
+            ? '#bcefff'
+            : categoryOf(ventures[active].categoryId).color,
+        )
+        pin.scale.setScalar(on ? 1.6 : 1)
+      })
+      veilMaterial.opacity = reduced
+        ? alpha
+        : THREE.MathUtils.smoothstep(progress, 0.08, 0.24)
+      starMaterial.uniforms.opacity.value = alpha
+      starMaterial.uniforms.ratio.value = Math.min(renderer.getPixelRatio(), 2)
+      renderer.setRenderTarget(null)
+      renderer.clearDepth()
+      renderer.render(overlay, overlayCamera)
+      renderer.clearDepth()
+      renderer.render(scene, camera)
+    },
+    dispose() {
+      texture.dispose()
+      sphere.dispose()
+      material.dispose()
+      atmosphereMaterial.dispose()
+      pinGeometry.dispose()
+      pins.forEach((pin) => pin.material.dispose())
+      veilGeometry.dispose()
+      veilMaterial.dispose()
+      starGeometry.dispose()
+      starMaterial.dispose()
+    },
+  }
+}

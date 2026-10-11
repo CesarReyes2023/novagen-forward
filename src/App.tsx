@@ -8,7 +8,6 @@ import {
 } from './data/portfolio'
 import { useReveal } from './hooks/useReveal'
 import ProductLogo from './components/ProductLogo'
-import SolutionsGlobe from './components/SolutionsGlobe'
 
 const MountainScene = lazy(() => import('./components/MountainScene'))
 const colorStyle = (color: string) => ({ '--c': color }) as CSSProperties
@@ -153,11 +152,12 @@ export default function App() {
         </section>
         <section id="products">
           <div className="summit-arrival" aria-hidden="true">
-            <span>From possibility to impact</span>
+            <span>
+              Our products <b>From the summit to the world</b>
+            </span>
           </div>
           <div className="solutions-world">
             <div className="wrap solutions-layout">
-              <SolutionsGlobe active={selected >= 0 ? selected : hovered} />
               <div className="glass half products-panel reveal">
                 <p className="eye">Our solutions</p>
                 <h2 className="big">Technology built around real needs.</h2>

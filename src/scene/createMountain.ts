@@ -1,5 +1,6 @@
 ﻿import * as THREE from 'three'
 import { createSky } from './createSky'
+import { createWorld } from './createWorld'
 import { categories, ventures, categoryOf } from '../data/portfolio'
 const CATS = categories.map((c) => [c.title, c.color] as const)
 const V = ventures.map(
@@ -343,6 +344,7 @@ col=pow(1.-exp(-col*1.3),vec3(1.12));gl_FragColor=vec4(col,1.);}`
     else resources.add(T2.material)
     /* ---- sky, lake, mist, snow ---- */
     const sky = createSky(R)
+    const planet = createWorld()
     // Render only geometry at adaptive resolution. The sky stays at display resolution.
     const terrainTarget = R.capabilities.isWebGL2
       ? new THREE.WebGLMultisampleRenderTarget(1, 1)
@@ -674,7 +676,9 @@ gl_FragColor=vec4(mix(vec3(.15,.22,.35),fogC(vd/dist,uSun),.7),a*.3);}`,
     const world = document.querySelector('.solutions-world')
     let coveredAt = Infinity
     const endOfJourney = () => {
-      coveredAt = world ? world.getBoundingClientRect().top + scrollY : Infinity
+      coveredAt = world
+        ? world.getBoundingClientRect().top + scrollY - innerHeight * 0.75
+        : Infinity
       return Math.max(
         1,
         products
@@ -728,12 +732,16 @@ gl_FragColor=vec4(mix(vec3(.15,.22,.35),fogC(vd/dist,uSun),.7),a*.3);}`,
       frame(performance.now(), true)
     }
     function frame(ms: number, snap = false) {
-      const covered = scrollY >= coveredAt - 1
-      cv.style.visibility = covered ? 'hidden' : 'visible'
-      if (covered) {
-        tag.style.opacity = '0'
-        return
-      }
+      const journey = THREE.MathUtils.clamp(
+        (scrollY - scrollRange) / Math.max(1, coveredAt - scrollRange),
+        0,
+        1,
+      )
+      const exploration = Math.max(
+        0,
+        (scrollY - coveredAt) / Math.max(1, viewHeight * 3),
+      )
+      cv.style.visibility = 'visible'
       const act = getActive()
       const t = reduce ? 0 : ms * 0.001,
         dh = scrollRange,
@@ -742,6 +750,25 @@ gl_FragColor=vec4(mix(vec3(.15,.22,.35),fogC(vd/dist,uSun),.7),a*.3);}`,
         ? Math.min(Math.max((ms - lastFrame) / 1000, 0), 0.05)
         : 1 / 60
       us = snap || !live ? u : us + (u - us) * (1 - Math.exp(-dt * 7))
+      const renderPlanet = () =>
+        planet.render(
+          R,
+          journey,
+          Math.min(exploration, 1),
+          act,
+          dt,
+          reduce,
+          viewWidth,
+          viewHeight,
+        )
+      if (journey >= 0.48) {
+        tag.style.opacity = '0'
+        R.setRenderTarget(null)
+        R.setClearColor(0x020713, 1)
+        R.clear()
+        renderPlanet()
+        return
+      }
       if (viewWidth >= 900) {
         // Recenter the final shot as the introductory panels leave the view.
         C.projectionMatrix.elements[8] =
@@ -758,6 +785,10 @@ gl_FragColor=vec4(mix(vec3(.15,.22,.35),fogC(vd/dist,uSun),.7),a*.3);}`,
       p.x += mx * 0.5
       p.y += -my * 0.25
       p.y = Math.max(p.y, hs(p.x, p.z) + 1.4, WL + 1.2)
+      if (!reduce && journey > 0) {
+        p.y += journey * 30
+        p.z += journey * 45
+      }
       C.position.copy(p)
       C.lookAt(q)
       sky.update(C, t)
@@ -803,6 +834,7 @@ gl_FragColor=vec4(mix(vec3(.15,.22,.35),fogC(vd/dist,uSun),.7),a*.3);}`,
       R.render(S, C)
       R.setRenderTarget(null)
       R.render(compositeScene, compositeCamera)
+      if (journey > 0) renderPlanet()
     }
 
     let animationId = 0
@@ -812,11 +844,7 @@ gl_FragColor=vec4(mix(vec3(.15,.22,.35),fogC(vd/dist,uSun),.7),a*.3);}`,
         ms - lastScroll < 250 ||
         Math.abs(us - Math.min(1, scrollY / scrollRange)) > 0.001
       const interval = mob0 && !scrolling ? 1000 / 30 : 0
-      // Products cover the scene after the summit: stop GPU work until returning.
-      const covered = scrollY >= coveredAt - 1
-      cv.style.visibility = covered ? 'hidden' : 'visible'
-      if (covered) tag.style.opacity = '0'
-      if (!covered && elapsed >= interval) {
+      if (elapsed >= interval) {
         if (mob0 && scrolling && lastFrame) {
           slowFrames =
             elapsed > 25 ? slowFrames + 1 : Math.max(0, slowFrames - 1)
@@ -884,6 +912,7 @@ gl_FragColor=vec4(mix(vec3(.15,.22,.35),fogC(vd/dist,uSun),.7),a*.3);}`,
       canvasObserver.disconnect()
       terrainTarget.dispose()
       sky.dispose()
+      planet.dispose()
       cancelAnimationFrame(resizeFrame)
       viewportObserver.disconnect()
       resources.add(cloudGeometry)
