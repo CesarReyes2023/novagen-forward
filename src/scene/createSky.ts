@@ -46,8 +46,8 @@ export function createSky(renderer: THREE.WebGLRenderer, mobile = false) {
         vec3 color=mix(vec3(.055,.085,.16),vec3(.003,.008,.025),smoothstep(0.,.85,height));
         vec2 p=direction.xz/(height+.27)*3.4+vec2(uTime*.004,0.);
         float field=clouds(p);
-        float coverage=smoothstep(.30,.66,field)*smoothstep(-.04,.14,direction.y);
-        vec3 cloudColor=mix(vec3(.055,.08,.14),vec3(.25,.34,.48),smoothstep(.32,.68,field));
+        float coverage=smoothstep(.24,.59,field)*smoothstep(-.04,.14,direction.y);
+        vec3 cloudColor=mix(vec3(.055,.08,.14),vec3(.36,.44,.57),smoothstep(.32,.68,field));
         color=mix(color,cloudColor,coverage*.94);
         color=1.-exp(-color*1.2);
         // Spatial dithering prevents visible 8-bit bands in dark sky gradients.
@@ -84,7 +84,7 @@ export function createSky(renderer: THREE.WebGLRenderer, mobile = false) {
     fragmentShader: `
       uniform samplerCube uSky;uniform sampler2D uNoise;uniform float uTime;varying vec3 vDirection;
       void main(){
-        vec3 d=normalize(vDirection);float angle=uTime*.0005;
+        vec3 d=normalize(vDirection);float angle=uTime*.0025;
         vec3 cloudDirection=vec3(d.x*cos(angle)-d.z*sin(angle),d.y,d.x*sin(angle)+d.z*cos(angle));
         vec3 color=textureCube(uSky,cloudDirection).rgb;
         vec2 starUV=d.xz/(max(d.y,0.)+.7)*200.;
@@ -93,7 +93,7 @@ export function createSky(renderer: THREE.WebGLRenderer, mobile = false) {
         float star=(1.-smoothstep(max(0.,.075-aa),.075+aa,length(fract(starUV)-.5)))*step(.993,random);
         float clearSky=1.-smoothstep(.06,.2,color.b);
         color+=vec3(.7,.84,1.)*star*smoothstep(.25,.6,d.y)*clearSky;
-        float moonAngle=dot(d,normalize(vec3(.45,.65,-.7)));
+        float moonAngle=dot(d,normalize(vec3(-.3,.38,-.86)));
         float moonHalo=smoothstep(.96,1.,moonAngle);
         color+=vec3(.09,.14,.23)*moonHalo*moonHalo*.6;
         float moonEdge=max(fwidth(moonAngle),.000015);
@@ -108,6 +108,7 @@ export function createSky(renderer: THREE.WebGLRenderer, mobile = false) {
   material.dispose()
   return {
     scene,
+    noise,
     update(camera: THREE.Camera, time: number) {
       sky.position.copy(camera.position)
       displayMaterial.uniforms.uTime.value = time

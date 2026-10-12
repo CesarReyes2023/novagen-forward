@@ -2,6 +2,8 @@
 import type { TerrainData } from './terrain'
 import { createSky } from './createSky'
 import { createWorld } from './createWorld'
+import { createClouds } from './createClouds'
+import { createDistantRanges } from './createDistantRanges'
 import { categories, ventures, categoryOf } from '../data/portfolio'
 const CATS = categories.map((c) => [c.title, c.color] as const)
 const V = ventures.map(
@@ -147,7 +149,7 @@ snow=clamp(snow+(fb(vO.xz*9.)-.5)*.12*step(.05,snow),0.,1.);
 float low=1.-smoothstep(1.2,4.2,y);vec3 forest=vec3(.035,.07,.06)*(.7+.6*fb(vO.xz*18.));
 vec3 alb=mix(rock,forest,low*smoothstep(.55,.8,Nn.y));alb=mix(alb,vec3(.86,.92,1.),snow);
 float dif=max(dot(N,uSun),0.);
-vec3 lit=vec3(.4,.6,1.)*1.05*dif*vSh+vec3(.09,.15,.29)*(.65+.35*N.y)*.8*vAo+vec3(.025,.045,.09)*max(dot(N,-uSun),0.)*vAo;
+vec3 lit=vec3(.4,.6,1.)*1.25*dif*mix(.25,1.,vSh)+vec3(.18,.25,.38)*(.75+.25*N.y)*.9*vAo+vec3(.025,.045,.09)*max(dot(N,-uSun),0.)*vAo;
 vec3 col=alb*lit;
 vec3 vd=vW-cameraPosition;float dist=length(vd);vd/=dist;
 col+=vec3(1.,.8,.6)*pow(max(dot(reflect(-uSun,N),-vd),0.),12.)*snow*vSh*.35;
@@ -159,13 +161,14 @@ col=pow(1.-exp(-col*1.3),vec3(1.12));gl_FragColor=vec4(col,1.);}`
     const mobileVertex = `attribute float aSh,aAo; uniform vec3 uSun; varying vec3 vColor,vWorld;
       void main(){vec3 n=normalize(normal);float snow=smoothstep(1.,4.,position.y)*(.75+.25*smoothstep(.05,.65,n.y));
       vec3 albedo=mix(vec3(.12,.15,.2),vec3(.86,.92,1.),snow);
-      vec3 light=vec3(.4,.6,1.)*1.05*max(dot(n,uSun),0.)*aSh+vec3(.09,.15,.29)*(.65+.35*n.y)*.8*aAo;
+      vec3 light=vec3(.4,.6,1.)*1.25*max(dot(n,uSun),0.)*mix(.25,1.,aSh)+vec3(.18,.25,.38)*(.75+.25*n.y)*.9*aAo;
       vColor=pow(1.-exp(-albedo*light*1.3),vec3(1.12));vec4 world=modelMatrix*vec4(position,1.);vWorld=world.xyz;gl_Position=projectionMatrix*viewMatrix*world;}`
-    const mobileFragment = `varying vec3 vColor,vWorld;void main(){float fog=1.-exp(-length(vWorld-cameraPosition)*.0062);gl_FragColor=vec4(mix(vColor,vec3(.045,.075,.14),fog),1.);}`
+    const mobileFragment = `uniform sampler2D uDetail;varying vec3 vColor,vWorld;void main(){float detail=texture2D(uDetail,vWorld.xz*.045+vWorld.y*.006).r;float fine=texture2D(uDetail,vWorld.xz*.17).r;vec3 rockDetail=vColor*(.85+detail*.22+fine*.08);float fog=1.-exp(-length(vWorld-cameraPosition)*.0062);gl_FragColor=vec4(mix(rockDetail,vec3(.065,.095,.16),fog),1.);}`
     const mk = (m: number) =>
       new THREE.ShaderMaterial({
         uniforms: {
           uSun: { value: SUN },
+          uDetail: { value: null },
           uMirror: { value: m },
           uWL: { value: WL },
         },
@@ -178,16 +181,21 @@ col=pow(1.-exp(-col*1.3),vec3(1.12));gl_FragColor=vec4(col,1.);}`
     T2.position.y = 2 * WL
     T1.frustumCulled = T2.frustumCulled = false
     S.add(T1)
+    S.add(createDistantRanges(terrain))
     if (!mob0) S.add(T2)
     else resources.add(T2.material)
     /* ---- sky, lake, mist, snow ---- */
     performance.mark('novagen-before-sky')
     const sky = createSky(R, mob0)
+    T1.material.uniforms.uDetail.value = sky.noise
+    T2.material.uniforms.uDetail.value = sky.noise
     performance.mark('novagen-after-sky')
     await pause()
-    const planet = createWorld(() =>
-      window.dispatchEvent(new Event('mountain-active')),
-    )
+    const onTextureReady = () =>
+      window.dispatchEvent(new Event('mountain-active'))
+    const cloudSea = createClouds(PK, mob0, onTextureReady)
+    S.add(cloudSea.mesh)
+    const planet = createWorld(cloudSea.texture, onTextureReady)
     // Render only geometry at adaptive resolution. The sky stays at display resolution.
     const terrainTarget = R.capabilities.isWebGL2
       ? new THREE.WebGLMultisampleRenderTarget(1, 1)
@@ -218,44 +226,6 @@ col=pow(1.-exp(-col*1.3),vec3(1.12));gl_FragColor=vec4(col,1.);}`
     resources.add(compositeMaterial)
     R.autoClear = false
 
-    // White cloud banks at different altitudes provide parallax along the route.
-    const cloudGeometry = new THREE.PlaneGeometry(1, 1)
-    // One cached soft texture replaces per-pixel procedural cloud noise.
-    const cloudCanvas = document.createElement('canvas')
-    cloudCanvas.width = 256
-    cloudCanvas.height = 128
-    const cloudContext = cloudCanvas.getContext('2d')!
-    for (let i = 0; i < 9; i++) {
-      const x = 45 + i * 20,
-        y = 65 + Math.sin(i * 1.7) * 10,
-        radius = 28 + (i % 3) * 7
-      const gradient = cloudContext.createRadialGradient(x, y, 0, x, y, radius)
-      gradient.addColorStop(0, 'rgba(185,209,235,.35)')
-      gradient.addColorStop(0.45, 'rgba(140,168,203,.16)')
-      gradient.addColorStop(1, 'rgba(140,168,203,0)')
-      cloudContext.fillStyle = gradient
-      cloudContext.fillRect(x - radius, y - radius, radius * 2, radius * 2)
-    }
-    const cloudTexture = new THREE.CanvasTexture(cloudCanvas)
-    resources.add(cloudTexture)
-    const cloudMaterial = new THREE.MeshBasicMaterial({
-      map: cloudTexture,
-      transparent: true,
-      depthWrite: false,
-      opacity: mob0 ? 0.3 : 0.5,
-    })
-    const clouds = Array.from({ length: mob0 ? 4 : 12 }, (_, i) => {
-      const angle = i * 2.39996,
-        radius = 32 + (i % 5) * 8
-      const cloud = new THREE.Mesh(cloudGeometry, cloudMaterial)
-      const x = PK.x + Math.cos(angle) * radius,
-        z = PK.z + Math.sin(angle) * radius
-      cloud.position.set(x, 11 + (i % 7) * 4.5, z)
-      cloud.scale.set(22 + (i % 4) * 6, 9 + (i % 3) * 3, 1)
-      S.add(cloud)
-      return { mesh: cloud, x, z, phase: i * 0.7 }
-    })
-
     const lake = new THREE.Mesh(
       new THREE.PlaneGeometry(400, 400),
       new THREE.ShaderMaterial({
@@ -270,14 +240,14 @@ col=pow(1.-exp(-col*1.3),vec3(1.12));gl_FragColor=vec4(col,1.);}`
           `void main(){vec3 V=normalize(cameraPosition-vW);vec2 p=vW.xz*.6;
 vec3 N=normalize(vec3((fb(p+uT*.05)-.5)*.3,1.,(fb(p*1.3-uT*.04+9.)-.5)*.3));vec3 R=reflect(-V,N);float fr=pow(1.-max(dot(V,N),0.),3.)*.9+.1;
 vec3 c=mix(vec3(.015,.035,.07),skyC(vec3(R.x,abs(R.y),R.z),uSun),fr);c+=vec3(1.,.8,.6)*pow(max(dot(R,uSun),0.),90.)*1.6;
-float dist=length(vW-cameraPosition);c=mix(c,fogC(-V,uSun),(1.-exp(-dist*.0062))*.8);gl_FragColor=vec4(pow(1.-exp(-c*1.3),vec3(1.12)),.8);}`,
+float dist=length(vW-cameraPosition);c=mix(c,fogC(-V,uSun),(1.-exp(-dist*.0062))*.8);float edge=1.-smoothstep(55.,90.,max(abs(vW.x),abs(vW.z)));gl_FragColor=vec4(pow(1.-exp(-c*1.3),vec3(1.12)),.8*edge);}`,
       }),
     )
     lake.rotation.x = -Math.PI / 2
     lake.position.y = WL
     if (mob0)
       lake.material.fragmentShader = `uniform float uT; varying vec3 vW;
-      void main(){float ripple=sin(vW.x*1.8+uT*.25)*sin(vW.z*2.2-uT*.2);float f=1.-exp(-length(vW-cameraPosition)*.009);vec3 col=mix(vec3(.015,.035,.065),vec3(.055,.085,.14),f);gl_FragColor=vec4(col+ripple*.006,.94);}`
+      void main(){float ripple=sin(vW.x*1.8+uT*.25)*sin(vW.z*2.2-uT*.2);float f=1.-exp(-length(vW-cameraPosition)*.009);vec3 col=mix(vec3(.015,.035,.065),vec3(.055,.085,.14),f);float edge=1.-smoothstep(55.,90.,max(abs(vW.x),abs(vW.z)));gl_FragColor=vec4(col+ripple*.006,.94*edge);}`
     S.add(lake)
     const mists = (mob0 ? [] : [1.3, 3.1, 5.6]).map((y, n) => {
       const m = new THREE.Mesh(
@@ -460,12 +430,12 @@ gl_FragColor=vec4(mix(vec3(.15,.22,.35),fogC(vd/dist,uSun),.7),a*.3);}`,
       new V3(PK.x + dx, PK.y * f, PK.z + dz)
     const CP = new THREE.CatmullRomCurve3(
       [
-        P(2, 0.2, 50),
-        P(-9, 0.3, 38),
-        P(-18, 0.42, 25),
-        P(-13, 0.62, 15),
-        P(-5, 0.86, 8.5),
-        P(1.5, 1.06, 5),
+        P(2, 0.19, 54),
+        P(-19, 0.32, 40),
+        P(-28, 0.5, 23),
+        P(-18, 0.75, 12),
+        P(-6, 0.98, 9),
+        P(3, 1.08, 8),
         P(0, 1.13, 6),
       ],
       false,
@@ -487,7 +457,8 @@ gl_FragColor=vec4(mix(vec3(.15,.22,.35),fogC(vd/dist,uSun),.7),a*.3);}`,
     /* ---- loop ---- */
     let mx = 0,
       my = 0,
-      us = 0
+      us = 0,
+      travel = 0
     const live = !reduce
     const products = document.getElementById('products')
     const world = document.querySelector('.solutions-world')
@@ -549,7 +520,7 @@ gl_FragColor=vec4(mix(vec3(.15,.22,.35),fogC(vd/dist,uSun),.7),a*.3);}`,
       frame(performance.now(), true)
     }
     function frame(ms: number, snap = false) {
-      const journey = THREE.MathUtils.clamp(
+      const targetJourney = THREE.MathUtils.clamp(
         (scrollY - scrollRange) / Math.max(1, coveredAt - scrollRange),
         0,
         1,
@@ -566,8 +537,13 @@ gl_FragColor=vec4(mix(vec3(.15,.22,.35),fogC(vd/dist,uSun),.7),a*.3);}`,
       const dt = lastFrame
         ? Math.min(Math.max((ms - lastFrame) / 1000, 0), 0.05)
         : 1 / 60
+      travel =
+        snap || !live
+          ? targetJourney
+          : travel + (targetJourney - travel) * (1 - Math.exp(-dt * 7))
+      const journey = travel
       us = snap || !live ? u : us + (u - us) * (1 - Math.exp(-dt * 7))
-      const renderPlanet = () =>
+      const renderPlanet = (target: THREE.WebGLRenderTarget | null = null) =>
         planet.render(
           R,
           journey,
@@ -577,13 +553,21 @@ gl_FragColor=vec4(mix(vec3(.15,.22,.35),fogC(vd/dist,uSun),.7),a*.3);}`,
           reduce,
           viewWidth,
           viewHeight,
+          target,
         )
-      if (journey >= 0.48) {
+      if (journey >= 0.34) {
         tag.style.opacity = '0'
-        R.setRenderTarget(null)
+        // Reuse the antialiased adaptive target for the globe on Retina phones.
+        // The mountain sky still renders at native display resolution.
+        R.setRenderTarget(mob0 ? terrainTarget : null)
         R.setClearColor(0x020713, 1)
         R.clear()
-        renderPlanet()
+        renderPlanet(mob0 ? terrainTarget : null)
+        if (mob0) {
+          R.setRenderTarget(null)
+          R.clear()
+          R.render(compositeScene, compositeCamera)
+        }
         return
       }
       if (viewWidth >= 900) {
@@ -603,17 +587,20 @@ gl_FragColor=vec4(mix(vec3(.15,.22,.35),fogC(vd/dist,uSun),.7),a*.3);}`,
       p.y += -my * 0.25
       p.y = Math.max(p.y, hs(p.x, p.z) + 1.4, WL + 1.2)
       if (!reduce && journey > 0) {
-        p.y += journey * 30
-        p.z += journey * 45
+        const lift = THREE.MathUtils.smoothstep(journey, 0, 0.34)
+        p.y += lift * 35
+        p.z += lift * 30
+      }
+      if (!reduce) {
+        const drift = 1 - THREE.MathUtils.smoothstep(us, 0.85, 1)
+        p.x += Math.sin(t * 0.17) * 0.55 * drift
+        p.y += Math.cos(t * 0.13) * 0.18 * drift
       }
       C.position.copy(p)
       C.lookAt(q)
+      if (!reduce) C.rotateZ(Math.sin(us * Math.PI * 2) * 0.018)
       sky.update(C, t)
-      clouds.forEach(({ mesh, x, z, phase }) => {
-        mesh.quaternion.copy(C.quaternion)
-        mesh.position.x = x + Math.sin(t * 0.025 + phase) * 3
-        mesh.position.z = z + Math.cos(t * 0.02 + phase) * 1.5
-      })
+      cloudSea.update(t)
       lake.material.uniforms.uT.value = t
       mists.forEach((m) => (m.material.uniforms.uT.value = t))
       snowM.uniforms.uT.value = t
@@ -658,7 +645,15 @@ gl_FragColor=vec4(mix(vec3(.15,.22,.35),fogC(vd/dist,uSun),.7),a*.3);}`,
       const elapsed = ms - lastFrame
       const scrolling =
         ms - lastScroll < 250 ||
-        Math.abs(us - Math.min(1, scrollY / scrollRange)) > 0.001
+        Math.abs(us - Math.min(1, scrollY / scrollRange)) > 0.001 ||
+        Math.abs(
+          travel -
+            THREE.MathUtils.clamp(
+              (scrollY - scrollRange) / Math.max(1, coveredAt - scrollRange),
+              0,
+              1,
+            ),
+        ) > 0.001
       const interval = mob0 && !scrolling ? 1000 / 30 : 0
       if (elapsed >= interval) {
         if (mob0 && scrolling && lastFrame) {
@@ -771,8 +766,8 @@ gl_FragColor=vec4(mix(vec3(.15,.22,.35),fogC(vd/dist,uSun),.7),a*.3);}`,
       planet.dispose()
       cancelAnimationFrame(resizeFrame)
       viewportObserver.disconnect()
-      resources.add(cloudGeometry)
-      resources.add(cloudMaterial)
+      S.remove(cloudSea.mesh)
+      cloudSea.dispose()
       window.removeEventListener('scroll', onScroll)
       window.removeEventListener('pointermove', onPointerMove)
       window.removeEventListener('mountain-active', onActive)

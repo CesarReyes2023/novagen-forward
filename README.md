@@ -29,6 +29,8 @@ npm run preview
 
 La cámara sigue el scroll hasta el logo y después viaja al planeta. Seleccionar o enfocar un producto destaca sus marcadores. La animación se pausa al ocultar la pestaña; la preferencia de movimiento reducido desactiva el bucle continuo.
 
+El ascenso rodea la montaña entre bancos de nubes. `createClouds.ts` anima 16 nubes en móvil y 42 en escritorio con instancias y una textura WebP compartida. `createDistantRanges.ts` aporta profundidad con cordilleras de geometría reducida. En `createWorld.ts`, el cruce de nubes oculta el cambio de cámara y revela el horizonte del planeta antes de mostrar América, las órbitas y los productos. Sus materiales, textura y geometría se preparan antes del primer vuelo.
+
 ## Carga y rendimiento
 
 - El HTML muestra una vista previa WebP mientras se descarga el motor. El contenido y el menú no esperan a WebGL.

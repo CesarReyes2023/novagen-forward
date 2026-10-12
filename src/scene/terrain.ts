@@ -63,8 +63,9 @@ export async function buildTerrain(
       ar =
         1 +
         0.3 *
+          sm(1.8, 9, rw) *
           Math.sin(Math.atan2(wz, wx) * 5 + fbm(wx * 0.1, wz * 0.1, 3) * 6) +
-        0.12 * Math.sin(Math.atan2(z, x) * 9 + 2)
+        0.12 * sm(2, 10, Math.hypot(x, z)) * Math.sin(Math.atan2(z, x) * 9 + 2)
     const m =
       13 * cone * ar +
       ridge(wx * 0.16, wz * 0.16, 6) * 5.5 * Math.pow(cone, 0.55) +
