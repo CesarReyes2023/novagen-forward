@@ -86,7 +86,7 @@ export const ventures: Venture[] = [
     status: 'Implemented',
     tagline: 'Modernizing public oversight through data analytics',
     description:
-      'A technology-enabled oversight platform connecting audit institutions, civil society, and citizens through data-driven accountability, collaborative governance, and transparent public oversight.',
+      'A technology-enabled oversight platform connecting audit institutions, civil society, and citizens through data-driven accountability, collaborative governance, and transparent public oversight. Built as a joint venture with a non-profit partner.',
   },
   {
     id: 'gobdata',
@@ -99,7 +99,7 @@ export const ventures: Venture[] = [
     status: 'Implemented',
     tagline: 'Democratizing access to public data',
     description:
-      'The first web app in El Salvador and Central America built to democratize access to public data. It drew 500,000 visits in its first week and has since been implemented in Colombia, Mexico, Guatemala, and Honduras.',
+      'The first web app in El Salvador and Central America built to democratize access to public data. It drew 500,000 visits in its first week and has since been implemented in Colombia, Mexico, Guatemala, and Honduras. Also a joint effort with a non-profit partner.',
   },
   {
     id: 'clarifii',
@@ -137,7 +137,7 @@ export const ventures: Venture[] = [
     name: 'Taasky!',
     categoryId: 'labor',
     status: 'MVP',
-    tagline: 'Connecting workers with contract opportunities',
+    tagline: 'Tinder + Uber for blue-collar work',
     description:
       'Connects companies with pre-vetted workers for contracts ranging from one day to one year. The MVP is ready, with a pilot underway in El Salvador alongside workforce partners.',
   },
