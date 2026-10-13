@@ -484,9 +484,16 @@ gl_FragColor=vec4(mix(vec3(.15,.22,.35),fogC(vd/dist,uSun),.7),a*.3);}`,
     const products = document.getElementById('products')
     const world = document.querySelector('.solutions-world')
     let coveredAt = Infinity
+    let layoutAt = Infinity
     const endOfJourney = () => {
+      const summitTop = products
+        ? products.getBoundingClientRect().top + scrollY
+        : document.documentElement.scrollHeight - innerHeight
       coveredAt = world
-        ? world.getBoundingClientRect().top + scrollY - innerHeight * 0.75
+        ? summitTop + innerHeight * (reduce ? 0.4 : 1.45)
+        : Infinity
+      layoutAt = world
+        ? world.getBoundingClientRect().top + scrollY - innerHeight
         : Infinity
       return Math.max(
         1,
@@ -574,6 +581,7 @@ gl_FragColor=vec4(mix(vec3(.15,.22,.35),fogC(vd/dist,uSun),.7),a*.3);}`,
           reduce,
           viewWidth,
           viewHeight,
+          THREE.MathUtils.smoothstep(scrollY, layoutAt, layoutAt + viewHeight * 0.8),
           target,
         )
       if (journey >= 0.34) {

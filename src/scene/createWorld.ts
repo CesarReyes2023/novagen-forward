@@ -300,6 +300,7 @@ export function createWorld(
       reduced: boolean,
       width: number,
       height: number,
+      layout: number,
       target: THREE.WebGLRenderTarget | null = null,
     ) {
       elapsed = reduced ? 0 : elapsed + dt
@@ -330,23 +331,25 @@ export function createWorld(
         (targetLongitude - longitude) * (reduced ? 1 : 1 - Math.exp(-dt * 5))
       globe.rotation.y = longitude + (reduced ? 0 : (1 - ease) * 0.7)
       globe.rotation.z = reduced ? 0 : (1 - ease) * -0.08
-      const settle = THREE.MathUtils.smoothstep(progress, 0.82, 1)
+      // Finish the flight centered; make room only when the products arrive.
+      const settle = layout
       const halfWidth =
         camera.position.z *
         Math.tan(THREE.MathUtils.degToRad(22)) *
         camera.aspect
       tilt.position.set(
         mobile ? 0 : halfWidth * 0.46 * settle,
-        (reduced ? 0 : -2.0 * (1 - ease)) + (mobile ? 0.85 * settle : 0),
+        (reduced ? 0 : -2.0 * (1 - ease)) + (mobile ? 2.05 * settle : 0),
         0,
       )
       const fit = mobile
         ? Math.min(
             1,
-            (10 * Math.tan(THREE.MathUtils.degToRad(22)) * camera.aspect) / 2.7,
+            (10 * Math.tan(THREE.MathUtils.degToRad(22)) * camera.aspect) / 3.4,
           )
         : 1
-      tilt.scale.setScalar(fit)
+      const compactFit = Math.min(fit, 0.48)
+      tilt.scale.setScalar(mobile ? THREE.MathUtils.lerp(fit, compactFit, settle) : fit)
       planet.update(elapsed, alpha)
       glowMaterial.opacity = alpha * 0.65
       sunriseMaterial.opacity = alpha * (0.65 + 0.2 * Math.sin(elapsed * 0.15))

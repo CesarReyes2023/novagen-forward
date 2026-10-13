@@ -824,7 +824,7 @@ ol.model p {
   padding: 0;
 }
 .summit-arrival {
-  height: 220svh;
+  height: 320svh;
   position: relative;
   pointer-events: none;
 }
@@ -876,11 +876,14 @@ ol.model p {
 }
 @media (max-width: 860px) {
   .solutions-world {
-    padding-top: 35svh;
+    padding-top: 52svh;
   }
   .solutions-layout .products-panel {
     width: 100%;
-    background: rgba(3, 10, 22, 0.9);
+    padding: 24px 20px;
+    background: linear-gradient(160deg, rgba(8, 25, 43, 0.94), rgba(3, 10, 22, 0.96));
+    border-color: rgba(125, 204, 229, 0.22);
+    box-shadow: 0 -18px 60px rgba(2, 7, 19, 0.35);
   }
   .summit-arrival > span {
     top: 75svh;
