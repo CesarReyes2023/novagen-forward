@@ -195,7 +195,7 @@ col=pow(1.-exp(-col*1.3),vec3(1.12));gl_FragColor=vec4(col,1.);}`
       window.dispatchEvent(new Event('mountain-active'))
     const cloudSea = createClouds(PK, mob0, onTextureReady)
     S.add(cloudSea.mesh)
-    const planet = createWorld(cloudSea.texture, onTextureReady)
+    const planet = createWorld(cloudSea.texture, sky.noise, onTextureReady)
     // Render only geometry at adaptive resolution. The sky stays at display resolution.
     const terrainTarget = R.capabilities.isWebGL2
       ? new THREE.WebGLMultisampleRenderTarget(1, 1)
@@ -276,7 +276,7 @@ gl_FragColor=vec4(mix(vec3(.15,.22,.35),fogC(vd/dist,uSun),.7),a*.3);}`,
       S.add(m)
       return m
     })
-    const NS = mob0 ? 550 : 3200,
+    const NS = mob0 ? 700 : 3200,
       sp = new Float32Array(NS * 3),
       ss = new Float32Array(NS)
     for (let i = 0; i < NS; i++) {
@@ -298,7 +298,7 @@ gl_FragColor=vec4(mix(vec3(.15,.22,.35),fogC(vd/dist,uSun),.7),a*.3);}`,
       depthWrite: false,
       uniforms: { uT: { value: 0 }, uCam: { value: new V3() } },
       vertexShader:
-        'uniform float uT;uniform vec3 uCam;attribute float aS;varying float vAlpha;void main(){vec3 p=position;p.y-=uT*(1.5+aS*1.4);p.x+=uT*(.65+aS*.5)+sin(uT*.8+aS*20.)*.7;p=mod(p-uCam+vec3(30.,20.,30.),vec3(60.,40.,60.))-vec3(30.,20.,30.)+uCam;vec4 mv=viewMatrix*vec4(p,1.);float depth=-mv.z;vAlpha=smoothstep(.6,3.,depth)*(1.-smoothstep(24.,48.,depth));gl_PointSize=clamp((32.+aS*42.)/max(depth,.1),1.,8.);gl_Position=projectionMatrix*mv;}',
+        'uniform float uT;uniform vec3 uCam;attribute float aS;varying float vAlpha;void main(){vec3 p=position;p.y-=uT*(1.5+aS*1.4);p.x+=uT*(.65+aS*.5)+sin(uT*.8+aS*20.)*.7+sin(uT*.23+aS*6.)*1.5;p=mod(p-uCam+vec3(30.,20.,30.),vec3(60.,40.,60.))-vec3(30.,20.,30.)+uCam;vec4 mv=viewMatrix*vec4(p,1.);float depth=-mv.z;vAlpha=smoothstep(.6,3.,depth)*(1.-smoothstep(24.,48.,depth));gl_PointSize=clamp((32.+aS*42.)/max(depth,.1),1.,8.);gl_Position=projectionMatrix*mv;}',
       fragmentShader:
         'varying float vAlpha;void main(){float d=length(gl_PointCoord-.5);float a=(1.-smoothstep(.08,.5,d))*vAlpha;if(a<.02)discard;gl_FragColor=vec4(.96,.98,1.,a*.9);}',
     })
@@ -354,8 +354,8 @@ gl_FragColor=vec4(mix(vec3(.15,.22,.35),fogC(vd/dist,uSun),.7),a*.3);}`,
         bevelEnabled: true,
         bevelThickness: 5,
         bevelSize: 3.5,
-        bevelSegments: mob0 ? 2 : 5,
-        curveSegments: mob0 ? 5 : 12,
+        bevelSegments: mob0 ? 3 : 5,
+        curveSegments: mob0 ? 12 : 18,
       })
       g.translate(0, 0, -9)
       M.add(new THREE.Mesh(g, p[1] === '#88CCF5' ? blue : silver))
@@ -392,6 +392,26 @@ gl_FragColor=vec4(mix(vec3(.15,.22,.35),fogC(vd/dist,uSun),.7),a*.3);}`,
     }
     const mg = glow(0x9bc8ff, 5.5)
     MK.add(mg)
+    const summitRingMaterial = new THREE.ShaderMaterial({
+      transparent: true,
+      depthWrite: false,
+      blending: THREE.AdditiveBlending,
+      uniforms: { time: { value: 0 }, opacity: { value: 0 } },
+      vertexShader:
+        'varying vec2 p;void main(){p=position.xy;gl_Position=projectionMatrix*modelViewMatrix*vec4(position,1.);}',
+      fragmentShader:
+        'uniform float time,opacity;varying vec2 p;void main(){float wave=.55+.45*sin(atan(p.y,p.x)*3.-time*.6);gl_FragColor=vec4(.48,.84,1.,opacity*wave);}',
+    })
+    const summitRing = new THREE.Mesh(
+      new THREE.RingGeometry(1.72, 1.735, 96),
+      summitRingMaterial,
+    )
+    summitRing.position.z = -0.16
+    MK.add(summitRing)
+    const outerRing = new THREE.Mesh(summitRing.geometry, summitRingMaterial)
+    outerRing.scale.setScalar(1.13)
+    outerRing.rotation.x = 0.32
+    summitRing.add(outerRing)
     /* ---- product beacons on the mountain face ---- */
     const ANG = [-50, -22, 8, 34, 58, -74],
       RAD = [6.5, 8.5, 5.5, 9.5, 7, 10.5],
@@ -454,6 +474,7 @@ gl_FragColor=vec4(mix(vec3(.15,.22,.35),fogC(vd/dist,uSun),.7),a*.3);}`,
       false,
       'centripetal',
     )
+    const launchPoint = new V3(PK.x, PK.y + 2.05, PK.z + 1.15)
     /* ---- loop ---- */
     let mx = 0,
       my = 0,
@@ -587,9 +608,16 @@ gl_FragColor=vec4(mix(vec3(.15,.22,.35),fogC(vd/dist,uSun),.7),a*.3);}`,
       p.y += -my * 0.25
       p.y = Math.max(p.y, hs(p.x, p.z) + 1.4, WL + 1.2)
       if (!reduce && journey > 0) {
-        const lift = THREE.MathUtils.smoothstep(journey, 0, 0.34)
-        p.y += lift * 35
-        p.z += lift * 30
+        launchPoint.z = PK.z + 2.4 / Math.min(1, C.aspect)
+        const push =
+          THREE.MathUtils.smoothstep(journey, 0, 0.13) *
+          (1 - THREE.MathUtils.smoothstep(journey, 0.13, 0.3))
+        p.lerp(launchPoint, push * 0.94)
+        const lift = THREE.MathUtils.smoothstep(journey, 0.12, 0.34)
+        p.y += lift * 42
+        p.z += lift * 36
+        p.x += Math.sin(lift * Math.PI) * 8
+        q.y += lift * 16
       }
       if (!reduce) {
         const drift = 1 - THREE.MathUtils.smoothstep(us, 0.85, 1)
@@ -607,7 +635,16 @@ gl_FragColor=vec4(mix(vec3(.15,.22,.35),fogC(vd/dist,uSun),.7),a*.3);}`,
       snowM.uniforms.uCam.value.copy(p)
       MK.position.set(PK.x, PK.y + 1.9 + Math.sin(t * 1.2) * 0.07, PK.z)
       MK.rotation.y = Math.atan2(p.x - PK.x, p.z - PK.z)
-      mg.material.opacity = 0.7 + 0.2 * Math.sin(t * 1.7)
+      const summitFocus = THREE.MathUtils.smoothstep(us, 0.65, 1)
+      const launchGlow = reduce
+        ? 0
+        : THREE.MathUtils.smoothstep(journey, 0, 0.15)
+      mg.material.opacity = 0.65 + 0.18 * Math.sin(t * 1.2) + launchGlow * 0.17
+      mg.scale.setScalar(5.5 + summitFocus * 1.2 + launchGlow * 5)
+      summitRingMaterial.uniforms.time.value = t
+      summitRingMaterial.uniforms.opacity.value = 0.28 + summitFocus * 0.5
+      summitRing.scale.setScalar(1 + launchGlow * 2.5)
+      summitRing.rotation.z = reduce ? 0 : t * 0.035
       BE.forEach((b, i) => {
         const on = i === act,
           ts = on ? 1.9 : 1,

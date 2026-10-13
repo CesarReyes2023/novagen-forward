@@ -65,10 +65,10 @@ export function createClouds(
         if(vFade<.002){gl_Position=vec4(2.,2.,2.,1.);return;}
         gl_Position=projectionMatrix*viewMatrix*vec4(world,1.);
       }`,
-    fragmentShader: `uniform sampler2D map;uniform float strength;varying vec2 vUv;varying float vFade;
-      void main(){vec4 cloud=texture2D(map,vUv);float alpha=cloud.a*strength*vFade;
+    fragmentShader: `uniform sampler2D map;uniform float strength,time;varying vec2 vUv;varying float vFade;
+      void main(){vec2 uv=vUv;uv.x+=sin(uv.y*5.+time*.07)*.018;vec4 cloud=texture2D(map,clamp(uv,0.,1.));float alpha=cloud.a*strength*vFade;
         if(alpha<.008)discard;
-        vec3 color=cloud.rgb*mix(vec3(.38,.49,.66),vec3(.75,.85,.97),smoothstep(.1,.9,vUv.y));
+        vec3 color=cloud.rgb*mix(vec3(.32,.45,.63),vec3(.83,.92,1.),smoothstep(.1,.9,vUv.y));
         gl_FragColor=vec4(color,alpha);
       }`,
   })

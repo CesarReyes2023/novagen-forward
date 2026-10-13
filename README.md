@@ -31,6 +31,8 @@ La cámara sigue el scroll hasta el logo y después viaja al planeta. Selecciona
 
 El ascenso rodea la montaña entre bancos de nubes. `createClouds.ts` anima 16 nubes en móvil y 42 en escritorio con instancias y una textura WebP compartida. `createDistantRanges.ts` aporta profundidad con cordilleras de geometría reducida. En `createWorld.ts`, el cruce de nubes oculta el cambio de cámara y revela el horizonte del planeta antes de mostrar América, las órbitas y los productos. Sus materiales, textura y geometría se preparan antes del primer vuelo.
 
+Las auroras, las ráfagas de nieve y los halos de la cima acompañan el acercamiento al logo. `createPlanetSurface.ts` comparte una esfera entre superficie, nubes en rotación y atmósfera; reutiliza el mapa y la textura de ruido para la iluminación y las luces nocturnas estilizadas. `createConnections.ts` dibuja rutas desde Nueva York hacia las regiones de los proyectos y anima sus pulsos en los shaders. El acercamiento al logo se ajusta al ancho de pantalla y los efectos respetan movimiento reducido.
+
 ## Carga y rendimiento
 
 - El HTML muestra una vista previa WebP mientras se descarga el motor. El contenido y el menú no esperan a WebGL.

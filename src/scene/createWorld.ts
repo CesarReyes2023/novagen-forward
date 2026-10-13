@@ -1,10 +1,13 @@
 import * as THREE from 'three'
 import earthUrl from '../assets/maps/earth.svg'
 import { categoryOf, ventures } from '../data/portfolio'
+import { createPlanetSurface } from './createPlanetSurface'
+import { createConnections } from './createConnections'
 
 /** A second camera journey, rendered by the existing WebGL renderer. */
 export function createWorld(
   cloudTexture: THREE.Texture,
+  noiseTexture: THREE.Texture,
   onTextureReady: () => void,
 ) {
   const scene = new THREE.Scene()
@@ -33,14 +36,16 @@ export function createWorld(
       'varying vec2 vUv;void main(){vUv=uv;gl_Position=vec4(position.xy,0.,1.);}',
     fragmentShader: `uniform sampler2D clouds;uniform float progress,aspect;varying vec2 vUv;
       void main(){
-        float envelope=smoothstep(.02,.22,progress)*(1.-smoothstep(.39,.69,progress));
+        float envelope=smoothstep(.075,.28,progress)*(1.-smoothstep(.42,.72,progress));
         vec2 p=(vUv-.5)*vec2(aspect,2.)*(1.4-progress*1.1)+.5;
         vec4 a=texture2D(clouds,clamp(p+vec2(progress*.32-.12,.13),0.,1.));
         vec4 b=texture2D(clouds,clamp(vec2(1.-p.x,p.y)+vec2(-progress*.26,.0),0.,1.));
         float density=clamp(a.a+b.a,0.,1.);
-        vec3 color=mix(vec3(.24,.34,.49),vec3(.61,.72,.84),vUv.y);
+        vec3 color=mix(vec3(.2,.32,.48),vec3(.72,.85,.96),vUv.y);
         float light=mix(.7,1.15,clamp(a.r*a.a+b.r*b.a,0.,1.));
-        color*=light;
+        float launch=smoothstep(.07,.2,progress)*(1.-smoothstep(.28,.55,progress));
+        float halo=1.-smoothstep(.02,.8,length((vUv-.5)*vec2(aspect,1.)));
+        color=color*light+vec3(.25,.43,.55)*halo*launch;
         gl_FragColor=vec4(color,envelope*(.9+density*.1));
       }`,
   })
@@ -71,6 +76,10 @@ export function createWorld(
   orbit.rotation.z = 0.38
   orbit.rotation.x = 0.15
   tilt.add(orbit)
+  const secondOrbit = new THREE.LineLoop(orbitGeometry, orbitMaterial)
+  secondOrbit.rotation.set(1.15, 0.2, -0.55)
+  secondOrbit.scale.setScalar(1.08)
+  tilt.add(secondOrbit)
   let finishTexture: () => void = () => {}
   const textureReady = new Promise<void>((resolve) => {
     finishTexture = resolve
@@ -84,35 +93,46 @@ export function createWorld(
     undefined,
     finishTexture,
   )
-  texture.encoding = THREE.sRGBEncoding
-  const sphere = new THREE.SphereGeometry(2.4, 64, 40)
-  const material = new THREE.MeshPhongMaterial({
-    map: texture,
-    shininess: 18,
-    specular: '#162a36',
-    transparent: true,
-  })
-  globe.add(new THREE.Mesh(sphere, material))
-  scene.add(new THREE.AmbientLight('#88c9f0', 0.85))
-  const sun = new THREE.DirectionalLight('#d3f5ff', 1.3)
-  sun.position.set(-4, 5, 7)
-  scene.add(sun)
-  const atmosphereMaterial = new THREE.ShaderMaterial({
+  // The atlas is sampled as a land/coast mask by the surface shader.
+  texture.encoding = THREE.LinearEncoding
+  const sphere = new THREE.SphereGeometry(2.4, 96, 64)
+  const planet = createPlanetSurface(sphere, texture, noiseTexture)
+  globe.add(planet.surface, planet.clouds)
+  tilt.add(planet.atmosphere)
+  const glowCanvas = document.createElement('canvas')
+  glowCanvas.width = glowCanvas.height = 128
+  const context = glowCanvas.getContext('2d')!
+  const gradient = context.createRadialGradient(64, 64, 0, 64, 64, 64)
+  gradient.addColorStop(0, 'rgba(255,255,255,1)')
+  gradient.addColorStop(0.25, 'rgba(255,255,255,.32)')
+  gradient.addColorStop(1, 'rgba(255,255,255,0)')
+  context.fillStyle = gradient
+  context.fillRect(0, 0, 128, 128)
+  const glowTexture = new THREE.CanvasTexture(glowCanvas)
+  const glowMaterial = new THREE.SpriteMaterial({
+    map: glowTexture,
+    color: 0x258ac6,
     transparent: true,
     depthWrite: false,
-    side: THREE.BackSide,
     blending: THREE.AdditiveBlending,
-    uniforms: { opacity: { value: 0 } },
-    vertexShader:
-      'varying vec3 n; varying vec3 v; void main(){vec4 p=modelViewMatrix*vec4(position,1.);n=normalize(normalMatrix*normal);v=normalize(-p.xyz);gl_Position=projectionMatrix*p;}',
-    fragmentShader:
-      'varying vec3 n; varying vec3 v; uniform float opacity; void main(){float rim=pow(max(0.,1.+dot(normalize(n),normalize(v))),3.);gl_FragColor=vec4(.2,.65,1.,rim*.45*opacity);}',
   })
-  const atmosphere = new THREE.Mesh(sphere, atmosphereMaterial)
-  atmosphere.scale.setScalar(1.015)
-  tilt.add(atmosphere)
+  const halo = new THREE.Sprite(glowMaterial)
+  halo.position.set(-0.5, 0.5, -2.8)
+  halo.scale.setScalar(10)
+  tilt.add(halo)
+  const sunriseMaterial = new THREE.SpriteMaterial({
+    map: glowTexture,
+    color: 0xffdfb5,
+    transparent: true,
+    depthWrite: false,
+    blending: THREE.AdditiveBlending,
+  })
+  const sunrise = new THREE.Sprite(sunriseMaterial)
+  sunrise.position.set(-2.0, 1.35, -1.4)
+  sunrise.scale.setScalar(3.4)
+  tilt.add(sunrise)
   const starGeometry = new THREE.BufferGeometry()
-  const starPositions = new Float32Array(360 * 3)
+  const starPositions = new Float32Array(540 * 3)
   let seed = 71
   const random = () => (seed = (seed * 1664525 + 1013904223) >>> 0) / 4294967296
   for (let i = 0; i < starPositions.length; i += 3) {
@@ -127,11 +147,15 @@ export function createWorld(
   const starMaterial = new THREE.ShaderMaterial({
     transparent: true,
     depthWrite: false,
-    uniforms: { opacity: { value: 0 }, ratio: { value: 1 } },
+    uniforms: {
+      opacity: { value: 0 },
+      ratio: { value: 1 },
+      time: { value: 0 },
+    },
     vertexShader:
-      'uniform float ratio; void main(){gl_Position=projectionMatrix*modelViewMatrix*vec4(position,1.);gl_PointSize=1.8*ratio;}',
+      'uniform float ratio,time;varying float pulse; void main(){float phase=position.x*3.1+position.y*1.7;pulse=.7+.3*sin(time*.6+phase);gl_Position=projectionMatrix*modelViewMatrix*vec4(position,1.);gl_PointSize=(1.+fract(phase)*1.2)*ratio;}',
     fragmentShader:
-      'uniform float opacity; void main(){float a=1.-smoothstep(.15,.5,length(gl_PointCoord-.5));gl_FragColor=vec4(.65,.8,1.,a*opacity*.65);}',
+      'uniform float opacity;varying float pulse; void main(){float a=1.-smoothstep(.08,.5,length(gl_PointCoord-.5));gl_FragColor=vec4(.65,.8,1.,a*opacity*pulse*.8);}',
   })
   scene.add(new THREE.Points(starGeometry, starMaterial))
   const pinGeometry = new THREE.SphereGeometry(0.018, 8, 6)
@@ -164,6 +188,9 @@ export function createWorld(
     globe.add(pin)
     return pin
   })
+  const connections = createConnections(pins.map((pin) => pin.position))
+  globe.add(connections.group)
+  const connectionColor = new THREE.Color('#78d9ff')
   const gridVertices: number[] = []
   const globePoint = (lon: number, lat: number) => {
     const a = THREE.MathUtils.degToRad(lon),
@@ -286,8 +313,8 @@ export function createWorld(
       camera.aspect = width / height
       camera.updateProjectionMatrix()
       camera.position.set(
-        0,
-        0,
+        reduced ? 0 : Math.sin(ease * Math.PI) * 0.55,
+        reduced ? 0 : Math.sin(ease * Math.PI) * 0.3,
         reduced
           ? mobile
             ? 10
@@ -295,12 +322,13 @@ export function createWorld(
           : THREE.MathUtils.lerp(2.8, mobile ? 10 : 8.5, ease),
       )
       camera.lookAt(0, 0, 0)
+      if (!reduced) camera.rotateZ((1 - ease) * -0.045)
       const targetLongitude = THREE.MathUtils.degToRad(
         active === 5 ? -89.8 : -10 + content * 7,
       )
       longitude +=
         (targetLongitude - longitude) * (reduced ? 1 : 1 - Math.exp(-dt * 5))
-      globe.rotation.y = longitude + (reduced ? 0 : (1 - ease) * 0.48)
+      globe.rotation.y = longitude + (reduced ? 0 : (1 - ease) * 0.7)
       globe.rotation.z = reduced ? 0 : (1 - ease) * -0.08
       const settle = THREE.MathUtils.smoothstep(progress, 0.82, 1)
       const halfWidth =
@@ -319,13 +347,23 @@ export function createWorld(
           )
         : 1
       tilt.scale.setScalar(fit)
-      material.opacity = alpha
+      planet.update(elapsed, alpha)
+      glowMaterial.opacity = alpha * 0.65
+      sunriseMaterial.opacity = alpha * (0.65 + 0.2 * Math.sin(elapsed * 0.15))
       const detailReveal = reduced
         ? alpha
         : THREE.MathUtils.smoothstep(progress, 0.72, 0.96)
-      gridMaterial.opacity = detailReveal * 0.12
-      atmosphereMaterial.uniforms.opacity.value = alpha
-      orbitMaterial.opacity = detailReveal * 0.24
+      gridMaterial.opacity = detailReveal * 0.07
+      orbitMaterial.opacity = detailReveal * 0.32
+      connectionColor.set(
+        active < 0 ? '#78d9ff' : categoryOf(ventures[active].categoryId).color,
+      )
+      connections.update(
+        elapsed,
+        detailReveal,
+        target ? target.width / width : renderer.getPixelRatio(),
+        connectionColor,
+      )
       satelliteMaterial.opacity = detailReveal
       satellite.position.set(
         Math.cos(elapsed * 0.23) * 2.95,
@@ -351,16 +389,21 @@ export function createWorld(
       starMaterial.uniforms.opacity.value = reduced
         ? alpha
         : THREE.MathUtils.smoothstep(progress, 0.42, 0.9)
+      starMaterial.uniforms.time.value = elapsed
       starMaterial.uniforms.ratio.value = Math.min(
         target ? target.width / width : renderer.getPixelRatio(),
         2,
       )
       renderer.setRenderTarget(target)
       renderer.clearDepth()
-      renderer.render(overlay, overlayCamera)
-      renderer.clearDepth()
-      renderer.render(scene, camera)
-      if (!reduced && progress > 0.03 && progress < 0.69) {
+      // During the logo approach only the cloud passage is visible. Avoid
+      // shading an entire transparent planet behind the mountain at that point.
+      if (alpha > 0) {
+        renderer.render(overlay, overlayCamera)
+        renderer.clearDepth()
+        renderer.render(scene, camera)
+      }
+      if (!reduced && progress > 0.03 && progress < 0.72) {
         passageMaterial.uniforms.progress.value = progress
         passageMaterial.uniforms.aspect.value = camera.aspect
         renderer.render(passage, overlayCamera)
@@ -369,8 +412,11 @@ export function createWorld(
     dispose() {
       texture.dispose()
       sphere.dispose()
-      material.dispose()
-      atmosphereMaterial.dispose()
+      planet.dispose()
+      connections.dispose()
+      glowTexture.dispose()
+      glowMaterial.dispose()
+      sunriseMaterial.dispose()
       pinGeometry.dispose()
       pins.forEach((pin) => pin.material.dispose())
       veilGeometry.dispose()

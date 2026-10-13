@@ -93,12 +93,20 @@ export function createSky(renderer: THREE.WebGLRenderer, mobile = false) {
         float star=(1.-smoothstep(max(0.,.075-aa),.075+aa,length(fract(starUV)-.5)))*step(.993,random);
         float clearSky=1.-smoothstep(.06,.2,color.b);
         color+=vec3(.7,.84,1.)*star*smoothstep(.25,.6,d.y)*clearSky;
+        // Broad animated curtains, no extra render target or texture upload.
+        float ribbon=.36+sin(d.x*5.+d.z*3.+uTime*.035)*.075+sin(d.z*13.-uTime*.055)*.02;
+        float band=1.-smoothstep(.015,.11,abs(d.y-ribbon));
+        float upper=1.-smoothstep(.0,.09,abs(d.y-ribbon-.095));
+        float curtain=.55+.45*sin(d.x*32.+d.z*19.+uTime*.11);
+        float visibility=smoothstep(.06,.25,d.y)*(.65+.35*clearSky);
+        color+=(vec3(.025,.42,.28)*band*curtain+vec3(.16,.035,.25)*upper)*visibility;
         float moonAngle=dot(d,normalize(vec3(-.3,.38,-.86)));
         float moonHalo=smoothstep(.96,1.,moonAngle);
         color+=vec3(.09,.14,.23)*moonHalo*moonHalo*.6;
         float moonEdge=max(fwidth(moonAngle),.000015);
         float moon=smoothstep(.99965-moonEdge,.99965+moonEdge,moonAngle);
-        color+=vec3(.55,.65,.78)*moon*(.35+.65*clearSky);
+        if(moon>.001){float surface=texture2D(uNoise,d.xz*2.8).r;
+          color+=vec3(.62,.72,.83)*moon*(.65+surface*.35)*(.35+.65*clearSky);}
         float grain=fract(52.9829189*fract(dot(gl_FragCoord.xy,vec2(.06711056,.00583715))));
         color+=(grain-.5)/255.;gl_FragColor=vec4(color,1.);
       }
