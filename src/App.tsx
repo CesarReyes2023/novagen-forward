@@ -1,5 +1,11 @@
 ﻿import { useRef, useState, type CSSProperties } from 'react'
-import { categories, categoryOf, company, ventures } from './data/portfolio'
+import {
+  audiences,
+  categories,
+  categoryOf,
+  company,
+  ventures,
+} from './data/portfolio'
 import { useReveal } from './hooks/useReveal'
 import ProductLogo from './components/ProductLogo'
 
@@ -21,7 +27,7 @@ export default function App() {
           NovaGen <b>Forward</b>
         </a>
         <nav aria-label="Main navigation">
-          {['Thesis', 'Model', 'Portfolio', 'Reach', 'Contact'].map(
+          {['Approach', 'Focus', 'Solutions', 'Reach', 'Contact'].map(
             (label, i) => (
               <a
                 key={label}
@@ -45,7 +51,7 @@ export default function App() {
             Explore <span aria-hidden="true">+</span>
           </summary>
           <nav aria-label="Mobile navigation">
-            {['Thesis', 'Model', 'Portfolio', 'Reach', 'Contact'].map(
+            {['Approach', 'Focus', 'Solutions', 'Reach', 'Contact'].map(
               (label, i) => (
                 <a
                   key={label}
@@ -65,21 +71,23 @@ export default function App() {
       </header>
       <main id="top" ref={mainRef}>
         <div className="wrap hero">
-          <p className="eye hero-eyebrow">A New Kind of VC.</p>
+          <p className="eye hero-eyebrow">
+            Technology &middot; Data &middot; Applied AI
+          </p>
           <h1>
             Built for the <span>Global Majority.</span>
           </h1>
           <p>
-            Backing bold ideas.
-            <br />
-            Founder-centric. Impact-Driven.
+            We are an innovation tech lab. We turn fragmented public and
+            institutional data into practical tools for governments, businesses
+            and communities.
           </p>
           <div className="hero-actions">
             <a className="action-link action-primary" href="#products">
-              Explore our portfolio <span aria-hidden="true">&#8599;</span>
+              Explore our solutions <span aria-hidden="true">&#8599;</span>
             </a>
             <a className="action-link" href="#summit">
-              Co-invest with us <span aria-hidden="true">&#8594;</span>
+              Build with us <span aria-hidden="true">&#8594;</span>
             </a>
           </div>
           <div className="areas">
@@ -90,50 +98,82 @@ export default function App() {
               </span>
             ))}
           </div>
-          <a className="cue" href="#model">
+          <div className="cue">
             <i aria-hidden="true" />
-            Scroll down to discover
-          </a>
+            Discover how we build
+          </div>
         </div>
         <section id="model">
           <div className="wrap">
             <div className="glass half reveal">
-              <p className="eye">Our thesis.</p>
+              <p className="eye">How we work</p>
               <h2 className="big">
-                Redefining venture capital access for the majority world,
-                <em> fueling innovation where others overlook.</em>
+                From complex challenges to <em>tools people can use.</em>
               </h2>
               <p className="lead">
-                We believe the future of innovation is global, local, and
-                shared.
+                We bring together technology, creativity and local insight to
+                co-design solutions with the people closest to the problem. Our
+                in-house studio builds products for businesses, institutions and
+                the communities they serve.
               </p>
-              <p className="lead">
-                NovaGen Forward invests in early-stage, mission-aligned startups
-                that address complex societal issues using technology,
-                creativity, and culturally rooted insight.
-              </p>
+              <ol className="model">
+                <li>
+                  <div>
+                    <strong>Understand the challenge</strong>
+                    <p>Start with the people, processes and data behind it.</p>
+                  </div>
+                </li>
+                <li>
+                  <div>
+                    <strong>Co-build a proof of concept</strong>
+                    <p>
+                      Bring domain experts and partners together around a
+                      practical solution.
+                    </p>
+                  </div>
+                </li>
+                <li>
+                  <div>
+                    <strong>Develop the product</strong>
+                    <p>
+                      Combine data, software and applied AI in our in-house
+                      studio.
+                    </p>
+                  </div>
+                </li>
+                <li>
+                  <div>
+                    <strong>Learn through local pilots</strong>
+                    <p>
+                      Use experience in one community to inform what can work in
+                      another.
+                    </p>
+                  </div>
+                </li>
+              </ol>
             </div>
           </div>
         </section>
         <section id="focus">
           <div className="wrap">
             <div className="glass reveal">
-              <p className="eye">Our model.</p>
-              <h2 className="big">Founder-centric. Impact-Driven.</h2>
-              <ol className="model">
-                {[
-                  'Proof-of-Concept Co-building',
-                  'Expert-led Task Forces',
-                  'Democratized VC Platform',
-                  'In-house studio for start-ups',
-                ].map((pillar) => (
-                  <li key={pillar}>
-                    <div>
-                      <strong>{pillar}</strong>
-                    </div>
-                  </li>
+              <p className="eye">Focus areas</p>
+              <h2 className="big">
+                Better access. More trust. Greater opportunity.
+              </h2>
+              <p className="lead">
+                Five areas where clearer information can help people make
+                decisions, access services and participate in the economy.
+              </p>
+              <div className="focus">
+                {categories.map((category) => (
+                  <div key={category.id} style={colorStyle(category.color)}>
+                    <span className="dot" aria-hidden="true" />
+                    <h3>{category.title}</h3>
+                    <p>{category.description}</p>
+                  </div>
                 ))}
-              </ol>
+              </div>
             </div>
           </div>
         </section>
@@ -146,10 +186,12 @@ export default function App() {
           <div className="solutions-world">
             <div className="wrap solutions-layout">
               <div className="glass half products-panel reveal">
-                <p className="eye">Our portfolio</p>
-                <h2 className="big">Backing bold ideas.</h2>
+                <p className="eye">Our solutions</p>
+                <h2 className="big">Technology built around real needs.</h2>
                 <p className="lead product-intro">
-                  Explore our projects across five focus areas.
+                  Six projects across five focus areas. Choose a logo to
+                  discover the challenge it addresses and explore the
+                  communities it serves.
                 </p>
                 {ventures.map((venture, index) => {
                   const category = categoryOf(venture.categoryId)
@@ -195,8 +237,20 @@ export default function App() {
                         <div>
                           <div className="product-details">
                             <h3>{venture.tagline}</h3>
-                            <p className="eye">{category.title}</p>
-                            <p>{venture.description}</p>
+                            <dl>
+                              <div>
+                                <dt>The challenge</dt>
+                                <dd>{venture.challenge}</dd>
+                              </div>
+                              <div>
+                                <dt>The solution</dt>
+                                <dd>{venture.description}</dd>
+                              </div>
+                              <div>
+                                <dt>Who it serves</dt>
+                                <dd>{venture.audience}</dd>
+                              </div>
+                            </dl>
                             <span className="tag">{venture.status}</span>
                           </div>
                         </div>
@@ -234,19 +288,26 @@ export default function App() {
                   </span>
                 ))}
               </div>
+              <p className="eye audience-title">Who we build for</p>
+              <div className="aud">
+                {audiences.map((audience) => (
+                  <span key={audience}>{audience}</span>
+                ))}
+              </div>
             </div>
           </div>
         </section>
         <section className="summit" id="summit">
           <div className="wrap">
             <div className="glass half reveal">
-              <p className="eye">Co-invest with NovaGen</p>
-              <h2 className="big">Want to co-invest in the future?</h2>
+              <p className="eye">Build with NovaGen</p>
+              <h2 className="big">Bring us a challenge worth solving.</h2>
               <p className="lead contact-intro">
-                Ready to join a bold new movement?
+                Working with fragmented data, public services or barriers to
+                access? Tell us who you serve and what needs to change. Let us
+                explore what we can build together.
               </p>
-              <a href={`mailto:${company.email}`}>Get in touch</a>
-              <p>{company.email}</p>
+              <a href={`mailto:${company.email}`}>{company.email}</a>
               <p className="lead contact-location">New York City</p>
               <div className="fine">
                 © NovaGen Forward. All rights reserved.
