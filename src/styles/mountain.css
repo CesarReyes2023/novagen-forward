@@ -888,6 +888,15 @@ ol.model p {
   .summit-arrival > span {
     top: 75svh;
   }
+  .products-panel .big {
+    font-size: clamp(26px, 7vw, 34px);
+    margin-bottom: 16px;
+  }
+  .products-panel .product-intro {
+    font-size: 15px;
+    line-height: 1.5;
+    margin-bottom: 20px;
+  }
 }
 @media (prefers-reduced-motion: reduce) {
   .summit-arrival {

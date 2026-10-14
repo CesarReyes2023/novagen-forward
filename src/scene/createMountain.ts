@@ -91,7 +91,7 @@ export async function createMountain(
     // Keep a crisp drawing buffer without restoring the expensive mobile effects.
     let preferredRatio = Math.min(devicePixelRatio, mob0 ? 1.75 : 1.5)
     let minimumRatio = Math.min(devicePixelRatio, mob0 ? 1.25 : 1.5)
-    let pixelRatio = preferredRatio
+    let pixelRatio = Math.min(preferredRatio, mob0 ? 1.5 : preferredRatio)
     R.setPixelRatio(pixelRatio)
     R.outputEncoding = THREE.sRGBEncoding
     R.setClearColor(0x050a14)
@@ -348,7 +348,8 @@ gl_FragColor=vec4(mix(vec3(.15,.22,.35),fogC(vd/dist,uSun),.7),a*.3);}`,
     logoLight.target.position.copy(PK)
     S.add(logoLight, logoLight.target)
     const M = new THREE.Group()
-    PATHS.forEach((p) => {
+    for (const p of PATHS) {
+      await pause()
       const g = new THREE.ExtrudeGeometry(shape(p[0]), {
         depth: 18,
         bevelEnabled: true,
@@ -359,7 +360,7 @@ gl_FragColor=vec4(mix(vec3(.15,.22,.35),fogC(vd/dist,uSun),.7),a*.3);}`,
       })
       g.translate(0, 0, -9)
       M.add(new THREE.Mesh(g, p[1] === '#88CCF5' ? blue : silver))
-    })
+    }
     M.scale.setScalar(1 / 105)
     M.position.sub(new THREE.Box3().setFromObject(M).getCenter(new V3()))
     const MK = new THREE.Group()
