@@ -324,13 +324,40 @@ export default function App() {
               </p>
               <a href={`mailto:${company.email}`}>{company.email}</a>
               <p className="lead contact-location">New York City</p>
-              <div className="fine">
-                © NovaGen Forward. All rights reserved.
-              </div>
             </div>
           </div>
         </section>
       </main>
+      <footer className="site-footer">
+        <div className="wrap">
+          <div className="footer-grid">
+            <div className="footer-identity">
+              <a className="brand" href="#top" aria-label="NovaGen Forward home">
+                NovaGen <b>Forward</b>
+              </a>
+              <p>Built for the Global Majority.</p>
+              <span>Technology, data and applied AI for real-world challenges.</span>
+            </div>
+            <nav className="footer-navigation" aria-label="Footer navigation">
+              <h2>Explore</h2>
+              <a href="#model">Our approach</a>
+              <a href="#focus">Focus areas</a>
+              <a href="#products">Our solutions</a>
+              <a href="#presence">Our reach</a>
+            </nav>
+            <div className="footer-contact">
+              <h2>Let’s build together</h2>
+              <a href={`mailto:${company.email}`}>{company.email}</a>
+              <p>New York City</p>
+              <span>Connecting Latin America and Ghana.</span>
+            </div>
+          </div>
+          <div className="footer-bottom">
+            <small>© {new Date().getFullYear()} NovaGen Forward. All rights reserved.</small>
+            <a href="#top">Back to top <span aria-hidden="true">↑</span></a>
+          </div>
+        </div>
+      </footer>
     </>
   )
 }
