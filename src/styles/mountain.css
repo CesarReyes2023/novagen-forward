@@ -759,6 +759,24 @@ ol.model p {
 .product-details {
   margin: 0 0 28px 72px;
 }
+.product-demo {
+  margin-top: 20px;
+}
+.product-demo h4 {
+  margin: 0 0 10px;
+}
+.product-demo video {
+  display: block;
+  width: 100%;
+  max-height: 420px;
+  border-radius: 10px;
+  background: #000;
+}
+.product-demo a {
+  display: inline-block;
+  margin-top: 10px;
+  color: inherit;
+}
 .product-details h3 {
   margin: 0 0 22px;
   font-size: 1.2rem;

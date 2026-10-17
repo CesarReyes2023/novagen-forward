@@ -252,6 +252,21 @@ export default function App() {
                               </div>
                             </dl>
                             <span className="tag">{venture.status}</span>
+                            {open && venture.demoVideo && (
+                              <div className="product-demo">
+                                <h4>Watch the demo</h4>
+                                <video
+                                  controls
+                                  playsInline
+                                  preload="metadata"
+                                  src={venture.demoVideo}
+                                  aria-label={`${venture.name} demo`}
+                                />
+                                <a href={venture.demoVideo} download>
+                                  Download demo video
+                                </a>
+                              </div>
+                            )}
                           </div>
                         </div>
                       </div>

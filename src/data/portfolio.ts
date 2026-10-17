@@ -17,6 +17,7 @@ export interface Category {
 }
 
 export interface Venture {
+  demoVideo?: string
   challenge: string
   audience: string
   logo: string
@@ -143,6 +144,7 @@ export const ventures: Venture[] = [
   },
   {
     id: 'taxconnect-ghana',
+    demoVideo: `${import.meta.env.BASE_URL}Demo%20TaxConnect%20ghana.mov`,
     challenge:
       'Tax registration and compliance can be difficult for informal and small businesses.',
     audience: 'Informal businesses and small business owners in Ghana.',
