@@ -1,15 +1,12 @@
 import * as THREE from 'three'
 
 /** Geographic arcs and travelling light pulses, animated entirely by uniforms. */
-export function createConnections(destinations: THREE.Vector3[]) {
+export function createConnections(
+  start: THREE.Vector3,
+  destinations: THREE.Vector3[],
+) {
   const group = new THREE.Group()
-  const lon = THREE.MathUtils.degToRad(-74.006),
-    lat = THREE.MathUtils.degToRad(40.713)
-  const origin = new THREE.Vector3(
-    Math.cos(lat) * Math.cos(lon),
-    Math.sin(lat),
-    -Math.cos(lat) * Math.sin(lon),
-  )
+  const origin = start.clone().normalize()
   const positions: number[] = [],
     progress: number[] = [],
     routes: number[] = []

@@ -16,7 +16,7 @@
   letter-spacing: 0.17em;
   text-transform: uppercase;
   font:
-    500 clamp(13px, 2vw, 21px) 'Orbitron Variable',
+    500 clamp(13px, 2vw, 21px) Jost,
     sans-serif;
   animation: depart 550ms 1.15s both;
 }

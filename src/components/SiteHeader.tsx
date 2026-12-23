@@ -5,10 +5,8 @@ import BrandMark from './BrandMark'
 import { navigation } from '../hooks/useSectionNavigation'
 
 export default function SiteHeader({
-  activeSection,
   motionRef,
 }: {
-  activeSection: string
   motionRef: (element: HTMLDivElement | null) => void
 }) {
   const menuRef = useRef<HTMLDetailsElement>(null)
@@ -46,7 +44,6 @@ export default function SiteHeader({
           <a
             key={item.id}
             href={`#${item.target}`}
-            aria-current={activeSection === item.id ? 'location' : undefined}
           >
             {item.label}
           </a>
@@ -78,7 +75,6 @@ export default function SiteHeader({
             <a
               key={item.id}
               href={`#${item.target}`}
-              aria-current={activeSection === item.id ? 'location' : undefined}
               onClick={(event) => {
                 const menu = event.currentTarget.closest('details')
                 if (menu) menu.open = false

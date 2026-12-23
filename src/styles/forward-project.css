@@ -30,7 +30,7 @@
 .forward-wordmark {
   color: var(--forward-lime);
   font:
-    700 clamp(26px, 3vw, 40px)/1.2 'Orbitron Variable',
+    700 clamp(26px, 3vw, 40px)/1.2 Jost,
     sans-serif;
   letter-spacing: -0.025em;
   padding-block: 20px;
@@ -43,7 +43,7 @@
 .forward-project h3 {
   margin: 0 0 24px;
   font:
-    700 clamp(32px, 4vw, 54px)/1.1 'Orbitron Variable',
+    700 clamp(32px, 4vw, 54px)/1.1 Jost,
     sans-serif;
   letter-spacing: -0.025em;
 }

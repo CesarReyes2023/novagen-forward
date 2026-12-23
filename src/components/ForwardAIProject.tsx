@@ -1,5 +1,4 @@
 import { t } from '../preferences'
-import { company } from '../data/portfolio'
 
 export default function ForwardAIProject() {
   return (
@@ -63,10 +62,7 @@ export default function ForwardAIProject() {
             )}
           </li>
         </ul>
-        <a
-          className="forward-project-link"
-          href={`mailto:${company.email}?subject=Forward%20AI`}
-        >
+        <a className="forward-project-link" href="#contact-form">
           {t('Build with Forward AI', 'Crea con Forward AI')}{' '}
           <span aria-hidden="true">↗</span>
         </a>

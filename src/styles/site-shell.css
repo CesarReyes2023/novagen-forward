@@ -3,7 +3,7 @@
   --shell-gap: clamp(12px, 4vw, 56px);
 }
 .site-header {
-  position: fixed;
+  position: absolute;
   inset: calc(16px + env(safe-area-inset-top, 0px)) var(--shell-gap) auto;
   max-width: 1248px;
   margin-inline: auto;

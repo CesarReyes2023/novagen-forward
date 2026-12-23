@@ -6,15 +6,6 @@
 .site-header.site-panel {
   background: linear-gradient(110deg, #081525bb, #03071288);
   backdrop-filter: blur(16px);
-  transition:
-    padding-block 0.32s,
-    background-color 0.32s,
-    box-shadow 0.32s;
-}
-.site-header.site-panel.compact {
-  padding-block: 6px;
-  background-color: #030712eb;
-  box-shadow: 0 10px 35px #0005;
 }
 .site-header nav a[aria-current] {
   box-shadow: inset 0 -2px var(--ice);
@@ -57,8 +48,7 @@ main .lead,
   color: #cbdbea;
 }
 .hero h1 span,
-.catalog h3,
-.footer-horizon > span {
+.catalog h3 {
   background: linear-gradient(174deg, #fff 18%, #d0ecff 52%, #80b9e4 92%);
   background-clip: text;
   color: transparent;
@@ -295,17 +285,7 @@ main .lead,
 }
 .footer-horizon {
   display: flex;
-  align-items: center;
-  justify-content: space-between;
-  gap: 20px;
-  flex-wrap: wrap;
-  margin-bottom: 38px;
-}
-.footer-horizon > span {
-  font-size: clamp(42px, 9vw, 122px);
-  letter-spacing: -0.06em;
-  line-height: 1.2;
-  font-weight: 700;
+  margin-top: 16px;
 }
 .footer-horizon a {
   padding: 16px 22px;
@@ -357,13 +337,6 @@ main .lead,
   .gallery-source button {
     min-height: 44px;
   }
-  .footer-horizon {
-    display: grid;
-    justify-items: start;
-  }
-  .footer-horizon > span {
-    font-size: 12vw;
-  }
   .footer-panel.site-panel {
     background-image:
       linear-gradient(#030712b5, #081525ef),
@@ -410,8 +383,7 @@ main .lead,
 }
 @media (forced-colors: active) {
   .hero h1 span,
-  .catalog h3,
-  .footer-horizon > span {
+  .catalog h3 {
     color: CanvasText;
   }
 }

@@ -21,7 +21,7 @@ body {
   background: var(--bg);
   color: var(--fg);
   font:
-    400 16px/1.65 'Orbitron Variable',
+    300 17px/1.6 Jost,
     system-ui,
     sans-serif;
   -webkit-font-smoothing: antialiased;

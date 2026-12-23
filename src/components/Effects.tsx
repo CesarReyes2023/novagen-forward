@@ -8,9 +8,6 @@ export function Effects() {
       glowFrame = 0
     const progress = () => {
       frame = 0
-      document
-        .querySelector('.site-header')
-        ?.classList.toggle('compact', scrollY > 48)
       const max = document.documentElement.scrollHeight - innerHeight
       if (rail.current)
         rail.current.style.transform =

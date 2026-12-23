@@ -1,5 +1,5 @@
 import { quality } from '../preferences'
-import { atlas, places } from '../data/atlas'
+import { atlas, locations } from '../data/atlas'
 import * as THREE from 'three'
 import earthUrl from '../assets/maps/black-marble-2016.jpg'
 import mobileEarthUrl from '../assets/maps/black-marble-mobile.jpg'
@@ -204,7 +204,7 @@ export function createWorld(
   const satellite = new THREE.Mesh(pinGeometry, satelliteMaterial)
   satellite.scale.setScalar(1.7)
   orbit.add(satellite)
-  const pins = places.map(({ lon, lat }) => {
+  const pins = locations.map(({ lon, lat }) => {
     const a = THREE.MathUtils.degToRad(lon),
       b = THREE.MathUtils.degToRad(lat)
     const pin = new THREE.Mesh(
@@ -217,7 +217,10 @@ export function createWorld(
     globe.add(pin)
     return pin
   })
-  const connections = createConnections(pins.map((pin) => pin.position))
+  const connections = createConnections(
+    pins[0].position,
+    pins.slice(1).map((pin) => pin.position),
+  )
   globe.add(connections.group)
   const connectionColor = new THREE.Color('#78d9ff')
   const gridVertices: number[] = []
@@ -467,7 +470,7 @@ export function createWorld(
         }
         const on = atlas.open
           ? atlas.selected < 0 || atlas.selected === i
-          : active < 0 || places[i].ids.includes(ventures[active].id)
+          : active < 0 || locations[i].ids.includes(ventures[active].id)
         pin.material.opacity = detailReveal * (on ? 1 : 0.2)
         const selected = atlas.open && atlas.selected === i
         pin.material.color.set(

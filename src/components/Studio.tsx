@@ -1,7 +1,7 @@
 import { useEffect, useRef, useState } from 'react'
 import { t, es, quality } from '../preferences'
 import { places } from '../data/atlas'
-import { company, ventures, stageLabel } from '../data/portfolio'
+import { company } from '../data/portfolio'
 
 function Counter({ value }: { value: number }) {
   const el = useRef<HTMLElement>(null)
@@ -37,9 +37,6 @@ function Counter({ value }: { value: number }) {
     <strong ref={el}>{value.toLocaleString(es ? 'es-SV' : 'en-US')}</strong>
   )
 }
-const cases = ventures.filter((v) =>
-  ['gobdata', 'taxconnect-ghana', 'clarifii'].includes(v.id),
-)
 const methods = [
   [
     t('Technology', 'Tecnología'),
@@ -74,13 +71,7 @@ const methods = [
     ),
   ],
 ]
-export function Studio({
-  openProject,
-}: {
-  openProject: (index: number) => void
-}) {
-  const [current, choose] = useState(0)
-  const v = cases[current]
+export function Studio() {
   const gobCountries = places.filter((p) => p.ids.includes('gobdata'))
   return (
     <div className="wrap studio">
@@ -111,56 +102,6 @@ export function Studio({
         </div>
         <p className="lead">{gobCountries.map((p) => p.name).join(' · ')}</p>
       </section>
-      <section className="glass reveal" id="cases">
-        <p className="eye">{t('Case studies', 'Casos de estudio')}</p>
-        <div className="choice">
-          {cases.map((project, i) => (
-            <button
-              key={project.id}
-              aria-pressed={current === i}
-              onClick={() => choose(i)}
-            >
-              {project.name}
-            </button>
-          ))}
-        </div>
-        <div aria-live="polite" className="case-grid">
-          <div>
-            <h3>{t('Challenge', 'Reto')}</h3>
-            <p>{v.challenge}</p>
-          </div>
-          <div>
-            <h3>{t('Solution', 'Solución')}</h3>
-            <p>{v.description}</p>
-          </div>
-          <div>
-            <h3>{t('Evidence', 'Resultados y avances')}</h3>
-            <p>
-              {v.id === 'gobdata'
-                ? t(
-                    '500,000 visits in the first week and deployment in five countries.',
-                    '500 000 visitas la primera semana y presencia en cinco países.',
-                  )
-                : v.id === 'taxconnect-ghana'
-                  ? t(
-                      'World Bank tech-challenge finalist. The demo shows business classification and registration.',
-                      'Finalista del desafío tecnológico del Banco Mundial. La demo muestra la clasificación y el registro de negocios.',
-                    )
-                  : t(
-                      'The demo shows registry records and their sources together in a company profile.',
-                      'La demo presenta datos registrales y sus fuentes en un perfil empresarial.',
-                    )}
-            </p>
-            <small>{stageLabel(v.status)}</small>
-          </div>
-        </div>
-        <button
-          className="action-link"
-          onClick={() => openProject(ventures.indexOf(v))}
-        >
-          {t('View project', 'Ver proyecto')} ↗
-        </button>
-      </section>
       <section className="glass reveal" id="studio">
         <p className="eye">NovaGen Forward / {t('Studio', 'Estudio')}</p>
         <h2 className="big">
@@ -187,13 +128,18 @@ export function Studio({
 }
 
 export function Contact() {
+  const pending = useRef(false)
+  const [sending, setSending] = useState(false)
   const [feedback, setFeedback] = useState('')
   return (
     <form
+      id="contact-form"
       className="contact-form"
+      aria-busy={sending}
       onInput={() => setFeedback('')}
       onSubmit={async (e) => {
         e.preventDefault()
+        if (pending.current) return
         const form = e.currentTarget
         const data = new FormData(form)
         const name = String(data.get('name')).trim()
@@ -208,47 +154,77 @@ export function Contact() {
           )
           return
         }
-        const body = name + ' <' + email + '>\n\n' + message
-        if (
-          (e.nativeEvent as SubmitEvent).submitter?.getAttribute('value') ===
-          'copy'
-        ) {
-          try {
-            await navigator.clipboard.writeText(body)
-            setFeedback(t('Message copied.', 'Mensaje copiado.'))
-          } catch {
-            form.querySelector('textarea')?.select()
+        pending.current = true
+        setSending(true)
+        setFeedback('')
+        try {
+          const response = await fetch(
+            'https://formsubmit.co/ajax/' + company.email,
+            {
+              method: 'POST',
+              headers: {
+                Accept: 'application/json',
+                'Content-Type': 'application/json',
+              },
+              body: JSON.stringify({
+                name,
+                email,
+                message,
+                _subject: 'NovaGen Forward | Contact',
+              }),
+              signal: AbortSignal.timeout(20000),
+            },
+          )
+          const result = await response.json()
+          if (/activat|confirm your email/i.test(result.message ?? '')) {
             setFeedback(
               t(
-                'Copy the selected message manually.',
-                'Copia el mensaje seleccionado manualmente.',
+                'The recipient must activate this form. Your message is still here.',
+                'NovaGen debe activar el formulario. Tu mensaje sigue aquí.',
               ),
             )
+            return
           }
-          return
+          if (
+            !response.ok ||
+            (result.success !== true && result.success !== 'true')
+          ) {
+            throw new Error('Submission rejected')
+          }
+          form.reset()
+          setFeedback(
+            t(
+              'Message submitted. Thank you!',
+              '¡Gracias! Tu mensaje se envió.',
+            ),
+          )
+        } catch {
+          setFeedback(
+            t(
+              'We could not confirm submission. Your message is still here. You can also write to ',
+              'No pudimos confirmar el envío. Conservamos tu mensaje en el formulario. También puedes escribir a ',
+            ) + company.email,
+          )
+        } finally {
+          pending.current = false
+          setSending(false)
         }
-        setFeedback(
-          t(
-            'Send the draft in your email app. If it did not open, copy the message below.',
-            'Envía el borrador en tu aplicación de correo. Si no se abrió, copia el mensaje.',
-          ),
-        )
-        location.href =
-          'mailto:' +
-          company.email +
-          '?subject=' +
-          encodeURIComponent('NovaGen Forward — ' + name) +
-          '&body=' +
-          encodeURIComponent(body)
       }}
     >
       <label>
         {t('Name', 'Nombre')}
-        <input name="name" required maxLength={70} autoComplete="name" />
+        <input
+          readOnly={sending}
+          name="name"
+          required
+          maxLength={70}
+          autoComplete="name"
+        />
       </label>
       <label>
         {t('Email', 'Correo')}
         <input
+          readOnly={sending}
           type="email"
           name="email"
           required
@@ -258,20 +234,17 @@ export function Contact() {
       </label>
       <label>
         {t('What would you like to build?', '¿Qué te gustaría crear?')}
-        <textarea name="message" required maxLength={800} rows={4} />
+        <textarea
+          readOnly={sending}
+          name="message"
+          required
+          maxLength={800}
+          rows={4}
+        />
       </label>
-      <small>
-        {t(
-          'Opens a draft in your email app. You review and send it.',
-          'Se abrirá un borrador en tu aplicación de correo para que lo revises y envíes.',
-        )}
-      </small>
       <div className="choice">
-        <button type="submit" value="draft">
-          {t('Open email draft', 'Abrir borrador')} ↗
-        </button>
-        <button type="submit" value="copy">
-          {t('Copy message', 'Copiar mensaje')}
+        <button type="submit" disabled={sending}>
+          {sending ? t('Sending…', 'Enviando…') : t('Send', 'Enviar')}
         </button>
       </div>
       <span role="status">{feedback}</span>

@@ -1,6 +1,6 @@
 import { useState, useRef, useEffect } from 'react'
 import { t } from '../preferences'
-import { places } from '../data/atlas'
+import { headquarters, places } from '../data/atlas'
 import { ventures, company, stageLabel } from '../data/portfolio'
 const normalize = (s: string) =>
   s
@@ -18,7 +18,7 @@ const suggestions = [
 ]
 function answer(query: string) {
   const q = normalize(query)
-  const country = places.find(
+  const country = /\b(usa|nyc|new york|nueva york|estados unidos|united states)\b/.test(q) ? headquarters : places.find(
     (p) =>
       q.includes(normalize(p.name)) ||
       (q.includes('salvador') && p.name === 'El Salvador'),
@@ -63,7 +63,7 @@ function answer(query: string) {
         'Tell our studio who you serve and what you want to change. You can reach us at ',
         'Cuéntanos a quién sirves y qué te gustaría cambiar. Escríbenos a ',
       ) + company.email
-    href = '#summit'
+    href = '#contact-form'
     label = t('Contact', 'Contacto')
   } else if (/gobiern|govern|instituc|public|municip/.test(q)) {
     ids.push('observatorio-ciudadano', 'gobdata', 'taxconnect-ghana')

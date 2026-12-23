@@ -1,5 +1,5 @@
 import { t } from '../preferences'
-import { useEffect, useState } from 'react'
+import { useEffect } from 'react'
 
 export const navigation = [
   { id: 'model', target: 'model', label: t('Approach', 'Método') },
@@ -10,28 +10,7 @@ export const navigation = [
 ]
 
 export function useSectionNavigation() {
-  const [active, setActive] = useState('')
-
   useEffect(() => {
-    let frame = 0
-    const update = () => {
-      frame = 0
-      const boundary =
-        (document.querySelector('header')?.getBoundingClientRect().bottom ??
-          80) + 100
-      let current = ''
-      for (const item of navigation) {
-        if (
-          (document.getElementById(item.target)?.getBoundingClientRect().top ??
-            Infinity) <= boundary
-        )
-          current = item.id
-      }
-      setActive(current)
-    }
-    const schedule = () => {
-      if (!frame) frame = requestAnimationFrame(update)
-    }
     const jump = (id = 'portfolio') => {
       const target = document.getElementById(id)
       if (!target) return
@@ -39,20 +18,13 @@ export function useSectionNavigation() {
         id === 'portfolio'
           ? (document.getElementById('portfolio-title') ?? target)
           : target
-      const headerHeight =
-        document.querySelector('header')?.getBoundingClientRect().bottom ?? 80
       window.scrollTo({
-        top:
-          heading.getBoundingClientRect().top +
-          window.scrollY -
-          headerHeight -
-          32,
+        top: heading.getBoundingClientRect().top + window.scrollY - 32,
         behavior: 'instant',
       })
       if (!target.hasAttribute('tabindex')) target.tabIndex = -1
       target.focus({ preventScroll: true })
       window.dispatchEvent(new Event('mountain-jump'))
-      schedule()
     }
     const onClick = (event: MouseEvent) => {
       if (
@@ -78,25 +50,14 @@ export function useSectionNavigation() {
       const id =
         location.hash === '#products' ? 'portfolio' : location.hash.slice(1)
       if (id) jump(id)
-      else schedule()
     }
-    const observer = new ResizeObserver(schedule)
-    observer.observe(document.body)
     document.addEventListener('click', onClick)
-    window.addEventListener('scroll', schedule, { passive: true })
-    window.addEventListener('resize', schedule)
     window.addEventListener('hashchange', onHash)
     const initialFrame = requestAnimationFrame(onHash)
     return () => {
-      cancelAnimationFrame(frame)
       cancelAnimationFrame(initialFrame)
-      observer.disconnect()
       document.removeEventListener('click', onClick)
-      window.removeEventListener('scroll', schedule)
-      window.removeEventListener('resize', schedule)
       window.removeEventListener('hashchange', onHash)
     }
   }, [])
-
-  return active
 }

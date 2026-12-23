@@ -25,6 +25,18 @@ export const places = [
     ),
   },
 ]
+export const headquarters = {
+  name: 'USA - NYC',
+  lon: -74.006,
+  lat: 40.713,
+  ids: [] as string[],
+  note: t(
+    'NovaGen Forward is based in New York City, United States.',
+    'La sede de NovaGen Forward está en la ciudad de Nueva York, Estados Unidos.',
+  ),
+}
+export const locations = [headquarters, ...places]
+
 // Shared camera requests and screen coordinates avoid React updates on every frame.
 export const atlas = {
   open: false,
@@ -33,7 +45,7 @@ export const atlas = {
   latitude: 0.24,
   zoom: 1,
   bounds: new DOMRect(),
-  markers: places.map(() => ({ x: 0, y: 0, visible: false })),
+  markers: locations.map(() => ({ x: 0, y: 0, visible: false })),
 }
 export const refreshAtlas = () =>
   window.dispatchEvent(new Event('mountain-active'))

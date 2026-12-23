@@ -295,7 +295,6 @@ dialog {
 }
 .impact-metrics span,
 .studio p:not(.eye),
-.contact-form small,
 .contact-form span {
   color: var(--mut);
   font-size: 14px;
@@ -357,7 +356,6 @@ dialog {
 .contact-form > :nth-child(n + 3) {
   grid-column: 1/-1;
 }
-.contact-form small,
 .contact-form span {
   font-size: 12px;
 }

@@ -27,12 +27,6 @@ export default function SiteFooter() {
     <footer className="site-footer">
       <div className="wrap">
         <div className="footer-panel site-panel">
-          <div className="footer-horizon">
-            <span aria-hidden="true">NovaGen</span>
-            <a href={'mailto:' + company.email}>
-              {t('Start a conversation', 'Conversemos')} ↗
-            </a>
-          </div>
           <div className="footer-grid">
             <div className="footer-identity">
               <a
@@ -45,6 +39,11 @@ export default function SiteFooter() {
               >
                 <BrandMark />
               </a>
+              <div className="footer-horizon">
+                <a href="#contact-form">
+                  {t('Start a conversation', 'Conversemos')} ↗
+                </a>
+              </div>
               <p>
                 {t('Built for the Global Majority.', 'Para la mayoría global.')}
               </p>

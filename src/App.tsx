@@ -1,3 +1,4 @@
+import { headquarters, locations } from './data/atlas'
 import Directory from './components/Directory'
 import Intro from './components/Intro'
 import Tools from './components/Tools'
@@ -9,7 +10,7 @@ import ForwardAIProject from './components/ForwardAIProject'
 import SiteHeader from './components/SiteHeader'
 import SiteFooter from './components/SiteFooter'
 import { useRef, useState, type CSSProperties } from 'react'
-import { audiences, categories, company, ventures } from './data/portfolio'
+import { audiences, categories, ventures } from './data/portfolio'
 import { useReveal } from './hooks/useReveal'
 import FeaturedProjects from './components/FeaturedProjects'
 import { useSectionNavigation } from './hooks/useSectionNavigation'
@@ -27,7 +28,7 @@ export default function App() {
   const [showAtlas, setShowAtlas] = useState(false)
   const [hovered, setHovered] = useState(-1)
   useReveal(mainRef)
-  const activeSection = useSectionNavigation()
+  useSectionNavigation()
   const openProject = (index: number) => {
     location.hash = 'project/' + ventures[index].id
   }
@@ -46,7 +47,7 @@ export default function App() {
       />
       <MountainScene motionSlot={motionSlot} active={hovered} />
       <div className="shade" aria-hidden="true" />
-      <SiteHeader motionRef={setMotionSlot} activeSection={activeSection} />
+      <SiteHeader motionRef={setMotionSlot} />
       <main id="top" ref={mainRef} tabIndex={-1}>
         <div className="wrap hero">
           <p className="eye hero-eyebrow">
@@ -300,7 +301,6 @@ export default function App() {
                 {[
                   ['directory', t('Projects', 'Proyectos')],
                   ['impact', t('Impact', 'Impacto')],
-                  ['cases', t('Cases', 'Casos')],
                   ['technology', t('Technology', 'Tecnología')],
                   ['team', t('Team', 'Equipo')],
                   ['partners', t('Partners', 'Alianzas')],
@@ -319,7 +319,7 @@ export default function App() {
             </div>
           </div>
         </section>
-        <Studio openProject={openProject} />
+        <Studio />
         <section id="presence">
           <div className="wrap">
             <div className="glass half reveal">
@@ -348,17 +348,12 @@ export default function App() {
                 <span aria-hidden="true">↗</span>
               </button>
               <div className="places">
-                {[
-                  t('New York City', 'Nueva York'),
-                  'El Salvador',
-                  'Colombia',
-                  'México',
-                  'Guatemala',
-                  'Honduras',
-                  'Ghana',
-                ].map((place, i) => (
-                  <span key={place} className={i === 0 ? 'hq' : undefined}>
-                    {place}
+                {locations.map((place) => (
+                  <span
+                    key={place.name}
+                    className={place === headquarters ? 'hq' : undefined}
+                  >
+                    {place.name}
                   </span>
                 ))}
               </div>
@@ -407,10 +402,6 @@ export default function App() {
                 </strong>
               </p>
               <Contact />
-              <a className="contact-button" href={`mailto:${company.email}`}>
-                {company.email}
-                <span aria-hidden="true">&#8599;</span>
-              </a>
               <p className="lead contact-location">
                 {t('New York City', 'Nueva York')}
               </p>

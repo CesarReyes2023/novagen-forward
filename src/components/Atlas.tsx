@@ -1,5 +1,5 @@
 import { useRef, useState, useEffect } from 'react'
-import { atlas, places, refreshAtlas } from '../data/atlas'
+import { atlas, headquarters, locations, refreshAtlas } from '../data/atlas'
 import { ventures } from '../data/portfolio'
 import { t } from '../preferences'
 
@@ -22,11 +22,11 @@ export default function Atlas({
     lat: number
   } | null>(null)
   const [index, setIndex] = useState(-1)
-  const place = places[index]
+  const place = locations[index]
   const select = (i: number) => {
     setIndex(i)
     atlas.selected = i
-    const p = places[i]
+    const p = locations[i]
     atlas.longitude = p ? (-(90 + p.lon) * Math.PI) / 180 : -0.42
     atlas.latitude = p ? (p.lat * Math.PI) / 180 : 0.24
     atlas.zoom = p ? 1.72 : 1
@@ -128,10 +128,14 @@ export default function Atlas({
         >
           {place && (
             <div className="atlas-label">
-              {place.name} · {place.ids.length}{' '}
-              {place.ids.length === 1
-                ? t('project', 'proyecto')
-                : t('projects', 'proyectos')}
+              {place.name} ·{' '}
+              {place === headquarters
+                ? t('Headquarters', 'Sede')
+                : place.ids.length +
+                  ' ' +
+                  (place.ids.length === 1
+                    ? t('project', 'proyecto')
+                    : t('projects', 'proyectos'))}
             </div>
           )}
           <p className="atlas-hint">
@@ -174,14 +178,14 @@ export default function Atlas({
             <option value={-1}>
               {t('Select a country', 'Selecciona un país')}
             </option>
-            {places.map((p, i) => (
+            {locations.map((p, i) => (
               <option key={p.name} value={i}>
                 {p.name}
               </option>
             ))}
           </select>
           <div className="countries">
-            {places.map((p, i) => (
+            {locations.map((p, i) => (
               <button
                 key={p.name}
                 aria-pressed={i === index}

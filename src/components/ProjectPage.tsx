@@ -1,7 +1,6 @@
 import { useEffect } from 'react'
 import {
   ventures,
-  company,
   categoryOf,
   stageLabel,
   type Venture,
@@ -92,15 +91,7 @@ export default function ProjectPage({ venture: v }: { venture: Venture }) {
               </a>
             </div>
           )}
-          <a
-            className="action-link action-primary"
-            href={
-              'mailto:' +
-              company.email +
-              '?subject=' +
-              encodeURIComponent(v.name)
-            }
-          >
+          <a className="action-link action-primary" href="#contact-form">
             {t('Discuss this project', 'Hablemos de este proyecto')} ↗
           </a>
         </article>
