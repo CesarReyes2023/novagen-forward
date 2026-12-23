@@ -37,7 +37,7 @@ export function useReveal(root: RefObject<HTMLElement | null>) {
           }
         })
       },
-      { threshold: 0.08 },
+      { threshold: 0, rootMargin: '0px 0px -24px 0px' },
     )
 
     const onMotionChange = () => {

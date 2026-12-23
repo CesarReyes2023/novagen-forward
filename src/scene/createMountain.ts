@@ -1,4 +1,6 @@
-﻿import * as THREE from 'three'
+import { atlas } from '../data/atlas'
+import { quality } from '../preferences'
+import * as THREE from 'three'
 import type { TerrainData } from './terrain'
 import { createSky } from './createSky'
 import { createWorld } from './createWorld'
@@ -14,6 +16,7 @@ export async function createMountain(
   tag: HTMLDivElement,
   getActive: () => number,
   terrain: TerrainData,
+  reducedMotion = matchMedia('(prefers-reduced-motion:reduce)').matches,
 ): Promise<() => void> {
   const pause = () => new Promise<void>((resolve) => setTimeout(resolve, 0))
   performance.mark('novagen-init-start')
@@ -67,7 +70,7 @@ export async function createMountain(
       '#88CCF5',
     ],
   ]
-  const reduce = matchMedia('(prefers-reduced-motion:reduce)').matches
+  const reduce = reducedMotion
   const mob0 = innerWidth < 860 || matchMedia('(pointer: coarse)').matches
   let R: THREE.WebGLRenderer
   const resources = new Set<
@@ -81,7 +84,7 @@ export async function createMountain(
       powerPreference: 'high-performance',
     })
   } catch {
-    return () => {}
+    throw new Error('Unable to start the 3D background')
   }
 
   {
@@ -89,8 +92,8 @@ export async function createMountain(
     await pause()
     const V3 = THREE.Vector3
     // Keep a crisp drawing buffer without restoring the expensive mobile effects.
-    let preferredRatio = Math.min(devicePixelRatio, mob0 ? 1.75 : 1.5)
-    let minimumRatio = Math.min(devicePixelRatio, mob0 ? 1.25 : 1.5)
+    let preferredRatio = Math.min(devicePixelRatio, mob0 ? 1.75 : 3)
+    let minimumRatio = Math.min(devicePixelRatio, mob0 ? 1.25 : 1)
     let pixelRatio = Math.min(preferredRatio, mob0 ? 1.5 : preferredRatio)
     R.setPixelRatio(pixelRatio)
     R.outputEncoding = THREE.sRGBEncoding
@@ -128,52 +131,78 @@ export async function createMountain(
     const NZ = `float hs_(vec2 p){return fract(sin(dot(p,vec2(127.1,311.7)))*43758.5453);}
 float n2(vec2 p){vec2 i=floor(p),f=fract(p);f=f*f*(3.-2.*f);return mix(mix(hs_(i),hs_(i+vec2(1.,0.)),f.x),mix(hs_(i+vec2(0.,1.)),hs_(i+vec2(1.,1.)),f.x),f.y);}
 float fb(vec2 p){float a=.5,s=0.;for(int i=0;i<${mob0 ? 3 : 5};i++){s+=a*n2(p);p=p*2.03+7.1;a*=.5;}return s;}
-vec3 skyC(vec3 d,vec3 sun){float y=max(d.y,0.);vec3 hor=vec3(.055,.085,.16),mid=vec3(.015,.03,.075),top=vec3(.003,.008,.025);
-vec3 c=mix(hor,mid,smoothstep(0.,.25,y));c=mix(c,top,smoothstep(.18,.85,y));float s=max(dot(d,sun),0.);
-return c+vec3(.25,.38,.65)*pow(s,12.)*.16+vec3(.65,.8,1.)*pow(s,180.)*.35;}
 vec3 fogC(vec3 vd,vec3 sun){vec3 h=normalize(vec3(sun.x,0.,sun.z));return mix(vec3(.035,.06,.12),vec3(.12,.19,.3),pow(max(dot(vd,h),0.),5.));}`
     const TV =
       'attribute float aSh,aAo;varying vec3 vO,vW,vN;varying float vSh,vAo;void main(){vO=position;vN=normal;vSh=aSh;vAo=aAo;vec4 w=modelMatrix*vec4(position,1.);vW=w.xyz;gl_Position=projectionMatrix*viewMatrix*w;}'
-    const TF =
-      `uniform vec3 uSun;uniform float uMirror,uWL;varying vec3 vO,vW,vN;varying float vSh,vAo;` +
-      NZ +
-      `
-void main(){if(uMirror>.5&&vW.y>uWL)discard;
-vec3 Nn=normalize(vN);vec2 q=vO.xz*4.5+vO.y*1.7;float b0=fb(q);vec2 g=vec2(fb(q+vec2(.06,0.))-b0,fb(q+vec2(0.,.06))-b0)/.06;
-vec3 N=normalize(Nn+vec3(g.x,0.,g.y)*.15);float y=vO.y;
-float st=sin(y*2.2+fb(vO.xz*.5)*8.)*.5+.5;
-vec3 rock=mix(vec3(.13,.125,.145),vec3(.34,.30,.28),clamp(st*.25+fb(vO.xz*3.+y)*.6,0.,1.));rock*=.75+.5*fb(vO.xz*14.);
-float sl=1.4+fb(vO.xz*.3)*1.8,fl=smoothstep(.05,.65,N.y);
-float snow=smoothstep(sl-1.,sl+1.2,y)*(.72+.28*fl)+smoothstep(.55,.9,Nn.y)*.2;
-snow=clamp(snow+(fb(vO.xz*9.)-.5)*.12*step(.05,snow),0.,1.);
-float low=1.-smoothstep(1.2,4.2,y);vec3 forest=vec3(.035,.07,.06)*(.7+.6*fb(vO.xz*18.));
-vec3 alb=mix(rock,forest,low*smoothstep(.55,.8,Nn.y));alb=mix(alb,vec3(.86,.92,1.),snow);
-float dif=max(dot(N,uSun),0.);
-vec3 lit=vec3(.4,.6,1.)*1.25*dif*mix(.25,1.,vSh)+vec3(.18,.25,.38)*(.75+.25*N.y)*.9*vAo+vec3(.025,.045,.09)*max(dot(N,-uSun),0.)*vAo;
-vec3 col=alb*lit;
-vec3 vd=vW-cameraPosition;float dist=length(vd);vd/=dist;
-col+=vec3(1.,.8,.6)*pow(max(dot(reflect(-uSun,N),-vd),0.),12.)*snow*vSh*.35;
-float fogF=1.-exp(-dist*.0062),mist=exp(-max(vW.y-1.5,0.)*.3)*(1.-exp(-dist*.02))*.5;
-col=mix(col,fogC(vd,uSun),clamp(fogF+mist,0.,.9));
-col=pow(1.-exp(-col*1.3),vec3(1.12));gl_FragColor=vec4(col,1.);}`
+    const TF = `
+      uniform vec3 uSun;
+      uniform float uMirror, uWL;
+      uniform vec2 uFill;
+      uniform sampler2D uDetail;
+      varying vec3 vO, vW, vN;
+      varying float vSh, vAo;
 
-    // Bake lighting per vertex on phones instead of sampling noise per pixel.
-    const mobileVertex = `attribute float aSh,aAo; uniform vec3 uSun; varying vec3 vColor,vWorld;
-      void main(){vec3 n=normalize(normal);float snow=smoothstep(1.,4.,position.y)*(.75+.25*smoothstep(.05,.65,n.y));
-      vec3 albedo=mix(vec3(.12,.15,.2),vec3(.86,.92,1.),snow);
-      vec3 light=vec3(.4,.6,1.)*1.25*max(dot(n,uSun),0.)*mix(.25,1.,aSh)+vec3(.18,.25,.38)*(.75+.25*n.y)*.9*aAo;
-      vColor=pow(1.-exp(-albedo*light*1.3),vec3(1.12));vec4 world=modelMatrix*vec4(position,1.);vWorld=world.xyz;gl_Position=projectionMatrix*viewMatrix*world;}`
-    const mobileFragment = `uniform sampler2D uDetail;varying vec3 vColor,vWorld;void main(){float detail=texture2D(uDetail,vWorld.xz*.045+vWorld.y*.006).r;float fine=texture2D(uDetail,vWorld.xz*.17).r;vec3 rockDetail=vColor*(.85+detail*.22+fine*.08);float fog=1.-exp(-length(vWorld-cameraPosition)*.0062);gl_FragColor=vec4(mix(rockDetail,vec3(.065,.095,.16),fog),1.);}`
+      float grain(vec2 p) {
+        return texture2D(uDetail, p / 128.).r - .5;
+      }
+      void main() {
+        if (uMirror > .5 && vW.y > uWL) discard;
+        vec3 n = normalize(vN);
+        vec3 ray = vW - cameraPosition;
+        float distanceToEye = length(ray);
+        vec3 view = ray / distanceToEye;
+
+        // Oblique strata continue around the cliffs and across the reflection.
+        vec2 p = vec2(vO.x + .43*vO.z, vO.y + .29*vO.x - .66*vO.z);
+        float fold = grain(p*.78) + .38*grain(p*2.6);
+        vec2 beds = vec2(p.x*2.6, p.y*6. + fold*2.);
+        float layer = grain(beds);
+        float fracture = grain(p*12. + layer*.75);
+        float grit = grain(p*31.);
+        float rough = layer*.55 + fracture*.32 + grit*.13;
+        float shelter = 1. - vAo;
+        // Wind packs snow into gullies and cuts shallow ribs across open slopes.
+        vec2 driftUV = vec2(vO.x-.38*vO.z, vO.y+.16*vO.x+.48*vO.z);
+        float drift = grain(driftUV*vec2(1.8,5.) + fold);
+        float ripple = grain(driftUV*vec2(5.,27.) + drift*1.6);
+        float accumulation = n.y + shelter*.44 + fold*.18 + rough*.4 + drift*.16;
+        float line = .66 - .405*smoothstep(3.,22.,vO.y);
+        float snow = smoothstep(line-.058,line+.06,accumulation)
+                   * smoothstep(1.8,8.,vO.y + fold*2.6 + drift);
+        vec3 detail = vec3(fracture + .55*layer, rough, grain(beds.yx+3.));
+        vec3 crust = vec3(.24*drift+.16*ripple, .075*grit, .19*ripple-.14*drift);
+        vec3 normal = normalize(n + mix(detail*.56,crust,snow));
+
+        vec3 rock = mix(vec3(.095,.102,.119), vec3(.39,.365,.335),
+                        clamp(.42 + fold*.48 + rough*1.5,0.,1.));
+        vec3 ice = mix(vec3(.73,.85,1.),vec3(.97,.985,1.),vSh) * (1. + .18*drift + .14*ripple + .08*grit);
+        vec3 base = mix(rock,ice,snow);
+        float direct = max(dot(normal,uSun),0.) * vSh;
+        vec3 skylight = vec3(.116,.184,.303) * (.46 + .54*n.y) * vAo;
+        float moonlight = smoothstep(4.,20.,vO.y + fold);
+        vec3 light = skylight + vec3(.94,1.08,1.32) * direct * (.32+.68*moonlight);
+        // The pointer changes reflected sky light, never the baked shadow direction.
+        light += vec3(.026,.041,.06)*dot(normal.xy,uFill)*vAo;
+        vec3 color = base*light;
+        float rim = pow(1.-clamp(dot(-view,normal),0.,1.),4.);
+        color += vec3(.14,.19,.24)*rim*snow*direct;
+        color = 1. - exp(-color*1.58);
+        float mist = exp(-max(vW.y-1.,0.)*.23);
+        float haze = 1. - exp(-distanceToEye*(.003 + mist*.006));
+        gl_FragColor = vec4(mix(color,vec3(.079,.123,.195),haze),1.);
+      }`
+    const skyFill = new THREE.Vector2()
     const mk = (m: number) =>
       new THREE.ShaderMaterial({
         uniforms: {
           uSun: { value: SUN },
           uDetail: { value: null },
+          uFill: { value: skyFill },
           uMirror: { value: m },
           uWL: { value: WL },
         },
-        vertexShader: mob0 ? mobileVertex : TV,
-        fragmentShader: mob0 ? mobileFragment : TF,
+        vertexShader: TV,
+        fragmentShader: TF,
       })
     const T1 = new THREE.Mesh(tg, mk(0)),
       T2 = new THREE.Mesh(tg, mk(1))
@@ -184,18 +213,32 @@ col=pow(1.-exp(-col*1.3),vec3(1.12));gl_FragColor=vec4(col,1.);}`
     S.add(createDistantRanges(terrain))
     if (!mob0) S.add(T2)
     else resources.add(T2.material)
-    /* ---- sky, lake, mist, snow ---- */
+    /* ---- sky, lake and mist ---- */
     performance.mark('novagen-before-sky')
     const sky = createSky(R, mob0)
-    T1.material.uniforms.uDetail.value = sky.noise
-    T2.material.uniforms.uDetail.value = sky.noise
+    // Mipmaps filter distant rock grain without changing the sky noise lookup.
+    const grain = sky.noise.clone()
+    grain.generateMipmaps = true
+    grain.minFilter = THREE.LinearMipmapLinearFilter
+    grain.needsUpdate = true
+    resources.add(grain)
+    T1.material.uniforms.uDetail.value = grain
+    T2.material.uniforms.uDetail.value = grain
     performance.mark('novagen-after-sky')
     await pause()
     const onTextureReady = () =>
       window.dispatchEvent(new Event('mountain-active'))
     const cloudSea = createClouds(PK, mob0, onTextureReady)
     S.add(cloudSea.mesh)
-    const planet = createWorld(cloudSea.texture, sky.noise, onTextureReady)
+    let disposed = false
+    let planet: ReturnType<typeof createWorld> | undefined
+    function getPlanet() {
+      return (planet ??= createWorld(
+        cloudSea.texture,
+        sky.noise,
+        onTextureReady,
+      ))
+    }
     // Render only geometry at adaptive resolution. The sky stays at display resolution.
     const terrainTarget = R.capabilities.isWebGL2
       ? new THREE.WebGLMultisampleRenderTarget(1, 1)
@@ -231,15 +274,19 @@ col=pow(1.-exp(-col*1.3),vec3(1.12));gl_FragColor=vec4(col,1.);}`
       new THREE.ShaderMaterial({
         transparent: true,
         depthWrite: false,
-        uniforms: { uSun: { value: SUN }, uT: { value: 0 } },
+        uniforms: {
+          uSun: { value: SUN },
+          uT: { value: 0 },
+          uSky: { value: sky.reflection },
+        },
         vertexShader:
           'varying vec3 vW;void main(){vec4 w=modelMatrix*vec4(position,1.);vW=w.xyz;gl_Position=projectionMatrix*viewMatrix*w;}',
         fragmentShader:
-          'uniform vec3 uSun;uniform float uT;varying vec3 vW;' +
+          'uniform samplerCube uSky;uniform vec3 uSun;uniform float uT;varying vec3 vW;' +
           NZ +
           `void main(){vec3 V=normalize(cameraPosition-vW);vec2 p=vW.xz*.6;
 vec3 N=normalize(vec3((fb(p+uT*.05)-.5)*.3,1.,(fb(p*1.3-uT*.04+9.)-.5)*.3));vec3 R=reflect(-V,N);float fr=pow(1.-max(dot(V,N),0.),3.)*.9+.1;
-vec3 c=mix(vec3(.015,.035,.07),skyC(vec3(R.x,abs(R.y),R.z),uSun),fr);c+=vec3(1.,.8,.6)*pow(max(dot(R,uSun),0.),90.)*1.6;
+vec3 c=mix(vec3(.016,.034,.061),textureCube(uSky,vec3(R.x,abs(R.y),R.z)).rgb,fr*.42);c+=vec3(1.,.8,.6)*pow(max(dot(R,uSun),0.),90.)*1.6;
 float dist=length(vW-cameraPosition);c=mix(c,fogC(-V,uSun),(1.-exp(-dist*.0062))*.8);float edge=1.-smoothstep(55.,90.,max(abs(vW.x),abs(vW.z)));gl_FragColor=vec4(pow(1.-exp(-c*1.3),vec3(1.12)),.8*edge);}`,
       }),
     )
@@ -247,7 +294,7 @@ float dist=length(vW-cameraPosition);c=mix(c,fogC(-V,uSun),(1.-exp(-dist*.0062))
     lake.position.y = WL
     if (mob0)
       lake.material.fragmentShader = `uniform float uT; varying vec3 vW;
-      void main(){float ripple=sin(vW.x*1.8+uT*.25)*sin(vW.z*2.2-uT*.2);float f=1.-exp(-length(vW-cameraPosition)*.009);vec3 col=mix(vec3(.015,.035,.065),vec3(.055,.085,.14),f);float edge=1.-smoothstep(55.,90.,max(abs(vW.x),abs(vW.z)));gl_FragColor=vec4(col+ripple*.006,.94*edge);}`
+      void main(){float ripple=sin(vW.x*1.8+uT*.25)*sin(vW.z*2.2-uT*.2);float f=1.-exp(-length(vW-cameraPosition)*.009);vec3 col=mix(vec3(.012,.026,.05),vec3(.058,.098,.16),f);float edge=1.-smoothstep(55.,90.,max(abs(vW.x),abs(vW.z)));gl_FragColor=vec4(col+ripple*.006,.94*edge);}`
     S.add(lake)
     const mists = (mob0 ? [] : [1.3, 3.1, 5.6]).map((y, n) => {
       const m = new THREE.Mesh(
@@ -276,35 +323,6 @@ gl_FragColor=vec4(mix(vec3(.15,.22,.35),fogC(vd/dist,uSun),.7),a*.3);}`,
       S.add(m)
       return m
     })
-    const NS = mob0 ? 700 : 3200,
-      sp = new Float32Array(NS * 3),
-      ss = new Float32Array(NS)
-    for (let i = 0; i < NS; i++) {
-      sp.set(
-        [
-          Math.random() * 60 - 30,
-          Math.random() * 40 - 20,
-          Math.random() * 60 - 30,
-        ],
-        i * 3,
-      )
-      ss[i] = Math.random()
-    }
-    const sg = new THREE.BufferGeometry()
-    sg.setAttribute('position', new THREE.BufferAttribute(sp, 3))
-    sg.setAttribute('aS', new THREE.BufferAttribute(ss, 1))
-    const snowM = new THREE.ShaderMaterial({
-      transparent: true,
-      depthWrite: false,
-      uniforms: { uT: { value: 0 }, uCam: { value: new V3() } },
-      vertexShader:
-        'uniform float uT;uniform vec3 uCam;attribute float aS;varying float vAlpha;void main(){vec3 p=position;p.y-=uT*(1.5+aS*1.4);p.x+=uT*(.65+aS*.5)+sin(uT*.8+aS*20.)*.7+sin(uT*.23+aS*6.)*1.5;p=mod(p-uCam+vec3(30.,20.,30.),vec3(60.,40.,60.))-vec3(30.,20.,30.)+uCam;vec4 mv=viewMatrix*vec4(p,1.);float depth=-mv.z;vAlpha=smoothstep(.6,3.,depth)*(1.-smoothstep(24.,48.,depth));gl_PointSize=clamp((32.+aS*42.)/max(depth,.1),1.,8.);gl_Position=projectionMatrix*mv;}',
-      fragmentShader:
-        'varying float vAlpha;void main(){float d=length(gl_PointCoord-.5);float a=(1.-smoothstep(.08,.5,d))*vAlpha;if(a<.02)discard;gl_FragColor=vec4(.96,.98,1.,a*.9);}',
-    })
-    const snowfall = new THREE.Points(sg, snowM)
-    snowfall.frustumCulled = false
-    S.add(snowfall)
     /* ---- the NovaGen mark crowns the summit ---- */
     await pause()
     S.add(
@@ -484,6 +502,7 @@ gl_FragColor=vec4(mix(vec3(.15,.22,.35),fogC(vd/dist,uSun),.7),a*.3);}`,
     const live = !reduce
     const products = document.getElementById('products')
     const world = document.querySelector('.solutions-world')
+    const passage = document.querySelector('.summit-arrival')
     let coveredAt = Infinity
     let layoutAt = Infinity
     const endOfJourney = () => {
@@ -491,17 +510,19 @@ gl_FragColor=vec4(mix(vec3(.15,.22,.35),fogC(vd/dist,uSun),.7),a*.3);}`,
         ? products.getBoundingClientRect().top + scrollY
         : document.documentElement.scrollHeight - innerHeight
       coveredAt = world
-        ? summitTop + innerHeight * (reduce ? 0.4 : 1.45)
+        ? summitTop +
+          Math.max(
+            1,
+            (passage?.getBoundingClientRect().height ?? innerHeight * 2) * 0.65,
+          )
         : Infinity
       layoutAt = world
-        ? world.getBoundingClientRect().top + scrollY - innerHeight
+        ? Math.max(
+            coveredAt,
+            world.getBoundingClientRect().top + scrollY - innerHeight * 0.65,
+          )
         : Infinity
-      return Math.max(
-        1,
-        products
-          ? products.getBoundingClientRect().top + scrollY
-          : document.documentElement.scrollHeight - innerHeight,
-      )
+      return Math.max(1, summitTop)
     }
     let scrollRange = endOfJourney()
     let lastFrame = 0,
@@ -515,22 +536,45 @@ gl_FragColor=vec4(mix(vec3(.15,.22,.35),fogC(vd/dist,uSun),.7),a*.3);}`,
       scrollRange = endOfJourney()
     })
     viewportObserver.observe(document.documentElement)
+    let lastDpr = 0
     function size() {
       const bounds = cv.getBoundingClientRect()
       const w = Math.max(1, Math.round(bounds.width)),
         h = Math.max(1, Math.round(bounds.height))
-      preferredRatio = Math.min(devicePixelRatio, mob0 ? 1.75 : 1.5)
-      minimumRatio = Math.min(devicePixelRatio, mob0 ? 1.25 : 1.5)
+      if (w === viewWidth && h === viewHeight && lastDpr === devicePixelRatio)
+        return
+      lastDpr = devicePixelRatio
+      preferredRatio = Math.min(devicePixelRatio, mob0 ? 1.75 : 3)
+      minimumRatio = Math.min(devicePixelRatio, mob0 ? 1.25 : 1)
       pixelRatio = THREE.MathUtils.clamp(
         pixelRatio,
         minimumRatio,
         preferredRatio,
       )
-      const displayRatio = Math.min(
-        devicePixelRatio,
-        3,
-        Math.sqrt(4000000 / (w * h)),
-      )
+      const limit = Math.min(3840 / Math.max(w, h), 2160 / Math.min(w, h))
+      const displayRatio =
+        quality === 'auto'
+          ? Math.min(
+              devicePixelRatio,
+              mob0 ? 2 : 3,
+              Math.sqrt((mob0 ? 4000000 : 3840 * 2160) / (w * h)),
+            )
+          : quality === 'eco'
+            ? Math.min(1, Math.sqrt((1280 * 720) / (w * h)))
+            : quality === '4k'
+              ? Math.min(
+                  limit,
+                  R.capabilities.maxTextureSize / Math.max(w, h),
+                  4,
+                )
+              : Math.min(Math.max(devicePixelRatio, 1.5), 2, limit)
+      if (quality !== 'auto')
+        pixelRatio = preferredRatio = minimumRatio = displayRatio
+      else {
+        preferredRatio = Math.min(preferredRatio, displayRatio)
+        minimumRatio = Math.min(minimumRatio, displayRatio)
+        pixelRatio = Math.min(pixelRatio, displayRatio)
+      }
       R.setPixelRatio(displayRatio)
       terrainTarget.setSize(
         Math.round(w * Math.min(pixelRatio, displayRatio)),
@@ -558,7 +602,7 @@ gl_FragColor=vec4(mix(vec3(.15,.22,.35),fogC(vd/dist,uSun),.7),a*.3);}`,
         0,
         (scrollY - coveredAt) / Math.max(1, viewHeight * 3),
       )
-      cv.style.visibility = 'visible'
+
       const act = getActive()
       const t = reduce ? 0 : ms * 0.001,
         dh = scrollRange,
@@ -570,25 +614,29 @@ gl_FragColor=vec4(mix(vec3(.15,.22,.35),fogC(vd/dist,uSun),.7),a*.3);}`,
         snap || !live
           ? targetJourney
           : travel + (targetJourney - travel) * (1 - Math.exp(-dt * 7))
-      const journey = travel
+      const journey = atlas.open ? 1 : travel
       us = snap || !live ? u : us + (u - us) * (1 - Math.exp(-dt * 7))
       const renderPlanet = (target: THREE.WebGLRenderTarget | null = null) =>
-        planet.render(
+        getPlanet().render(
           R,
           journey,
           Math.min(exploration, 1),
-          act,
+          atlas.open ? -1 : act,
           dt,
           reduce,
           viewWidth,
           viewHeight,
-          THREE.MathUtils.smoothstep(scrollY, layoutAt, layoutAt + viewHeight * 0.8),
+          THREE.MathUtils.smoothstep(
+            scrollY,
+            layoutAt,
+            layoutAt + viewHeight * 0.8,
+          ),
           target,
         )
       if (journey >= 0.34) {
         tag.style.opacity = '0'
         // Reuse the antialiased adaptive target for the globe on Retina phones.
-        // The mountain sky still renders at native display resolution.
+        // The sky uses the canvas resolution.
         R.setRenderTarget(mob0 ? terrainTarget : null)
         R.setClearColor(0x020713, 1)
         R.clear()
@@ -613,6 +661,9 @@ gl_FragColor=vec4(mix(vec3(.15,.22,.35),fogC(vd/dist,uSun),.7),a*.3);}`,
           .multiplyScalar(1 + (0.85 - C.aspect) * 1.4)
           .add(q)
       }
+      const gain = quality === 'eco' ? 0 : 1
+      skyFill.x += (mx * gain - skyFill.x) * (1 - Math.exp(-dt * 4))
+      skyFill.y += (-my * gain - skyFill.y) * (1 - Math.exp(-dt * 4))
       p.x += mx * 0.5
       p.y += -my * 0.25
       p.y = Math.max(p.y, hs(p.x, p.z) + 1.4, WL + 1.2)
@@ -636,28 +687,27 @@ gl_FragColor=vec4(mix(vec3(.15,.22,.35),fogC(vd/dist,uSun),.7),a*.3);}`,
       C.position.copy(p)
       C.lookAt(q)
       if (!reduce) C.rotateZ(Math.sin(us * Math.PI * 2) * 0.018)
-      sky.update(C, t)
+      sky.update(C, quality === 'eco' ? 0 : t)
       cloudSea.update(t)
       lake.material.uniforms.uT.value = t
       mists.forEach((m) => (m.material.uniforms.uT.value = t))
-      snowM.uniforms.uT.value = t
-      snowM.uniforms.uCam.value.copy(p)
       MK.position.set(PK.x, PK.y + 1.9 + Math.sin(t * 1.2) * 0.07, PK.z)
       MK.rotation.y = Math.atan2(p.x - PK.x, p.z - PK.z)
       const summitFocus = THREE.MathUtils.smoothstep(us, 0.65, 1)
       const launchGlow = reduce
         ? 0
         : THREE.MathUtils.smoothstep(journey, 0, 0.15)
-      mg.material.opacity = 0.65 + 0.18 * Math.sin(t * 1.2) + launchGlow * 0.17
+      mg.material.opacity = 0.24 + 0.05 * Math.sin(t * 1.2) + launchGlow * 0.17
       mg.scale.setScalar(5.5 + summitFocus * 1.2 + launchGlow * 5)
       summitRingMaterial.uniforms.time.value = t
-      summitRingMaterial.uniforms.opacity.value = 0.28 + summitFocus * 0.5
+      summitRingMaterial.uniforms.opacity.value = summitFocus * 0.6
       summitRing.scale.setScalar(1 + launchGlow * 2.5)
       summitRing.rotation.z = reduce ? 0 : t * 0.035
       BE.forEach((b, i) => {
         const on = i === act,
           ts = on ? 1.9 : 1,
-          op = act < 0 ? 0.75 : on ? 1 : 0.28
+          op = act < 0 ? 0.38 : on ? 1 : 0.16
+        b.g.visible = act >= 0 || us > 0.08
         b.s += (ts - b.s) * 0.12
         b.gl.scale.setScalar(1.1 * b.s * (1 + 0.1 * Math.sin(t * 2.2 + i)))
         b.beam.material.opacity += (op * 0.7 - b.beam.material.opacity) * 0.12
@@ -700,9 +750,14 @@ gl_FragColor=vec4(mix(vec3(.15,.22,.35),fogC(vd/dist,uSun),.7),a*.3);}`,
               1,
             ),
         ) > 0.001
-      const interval = mob0 && !scrolling ? 1000 / 30 : 0
+      const interval =
+        quality === 'eco'
+          ? 1000 / (scrolling || atlas.open ? 24 : 12) - 1
+          : scrolling || atlas.open
+            ? 0
+            : 1000 / 30 - 1
       if (elapsed >= interval) {
-        if (mob0 && scrolling && lastFrame) {
+        if (quality === 'auto' && scrolling && lastFrame) {
           slowFrames =
             elapsed > 25 ? slowFrames + 1 : Math.max(0, slowFrames - 1)
           fastFrames = elapsed < 20 ? fastFrames + 1 : 0
@@ -739,15 +794,33 @@ gl_FragColor=vec4(mix(vec3(.15,.22,.35),fogC(vd/dist,uSun),.7),a*.3);}`,
       mx = (event.clientX / innerWidth) * 2 - 1
       my = (event.clientY / innerHeight) * 2 - 1
     }
+    let paused = false
     const onVisibility = () => {
+      paused =
+        document.hidden ||
+        !!document.querySelector(
+          '.tools-modal.deck[open],.zoom-gallery[open]',
+        ) ||
+        !!document.fullscreenElement?.classList.contains('movie')
+
       cancelAnimationFrame(animationId)
       lastFrame = 0
-      if (!document.hidden && live) animationId = requestAnimationFrame(loop)
+      if (!paused && live) animationId = requestAnimationFrame(loop)
     }
     const onActive = () => {
       if (!live) frame(0, true)
     }
+    // Direct portfolio links settle at the destination without a delayed flight.
+    const onJump = () => {
+      scrollRange = endOfJourney()
+      frame(performance.now(), true)
+    }
     let resizeFrame = 0
+    const onQuality = () => {
+      lastDpr = 0
+      pixelRatio = Math.min(devicePixelRatio, 1.5)
+      size()
+    }
     const onResize = () => {
       cancelAnimationFrame(resizeFrame)
       resizeFrame = requestAnimationFrame(size)
@@ -783,6 +856,7 @@ gl_FragColor=vec4(mix(vec3(.15,.22,.35),fogC(vd/dist,uSun),.7),a*.3);}`,
     await pause()
     R.compile(compositeScene, compositeCamera)
     await pause()
+    window.addEventListener('graphics-change', onQuality)
     window.addEventListener('resize', onResize)
     window.visualViewport?.addEventListener('resize', onResize)
     const canvasObserver = new ResizeObserver(onResize)
@@ -790,26 +864,37 @@ gl_FragColor=vec4(mix(vec3(.15,.22,.35),fogC(vd/dist,uSun),.7),a*.3);}`,
     window.addEventListener('scroll', onScroll, { passive: true })
     window.addEventListener('pointermove', onPointerMove, { passive: true })
     window.addEventListener('mountain-active', onActive)
+    window.addEventListener('mountain-jump', onJump)
     document.addEventListener('visibilitychange', onVisibility)
+    document.addEventListener('fullscreenchange', onVisibility)
+    const dialogs = new MutationObserver(onVisibility)
+    dialogs.observe(document.body, {
+      subtree: true,
+      attributes: true,
+      attributeFilter: ['open'],
+    })
     performance.mark('novagen-before-frame')
     size()
+    cv.style.visibility = 'visible'
     cv.dataset.ready = 'true'
     performance.mark('novagen-scene-ready')
-    if (live) animationId = requestAnimationFrame(loop)
-    let disposed = false
+    onVisibility()
+    // Warm the globe after first paint, before the visitor starts scrolling.
     const warmPlanetTimer = window.setTimeout(() => {
-      void planet.prepare(R, () => disposed)
+      if (!planet && !paused && quality !== 'eco')
+        void getPlanet().prepare(R, () => disposed || travel > 0)
     }, 200)
     return () => {
       disposed = true
       clearTimeout(warmPlanetTimer)
       cancelAnimationFrame(animationId)
+      window.removeEventListener('graphics-change', onQuality)
       window.removeEventListener('resize', onResize)
       window.visualViewport?.removeEventListener('resize', onResize)
       canvasObserver.disconnect()
       terrainTarget.dispose()
       sky.dispose()
-      planet.dispose()
+      planet?.dispose()
       cancelAnimationFrame(resizeFrame)
       viewportObserver.disconnect()
       S.remove(cloudSea.mesh)
@@ -817,7 +902,10 @@ gl_FragColor=vec4(mix(vec3(.15,.22,.35),fogC(vd/dist,uSun),.7),a*.3);}`,
       window.removeEventListener('scroll', onScroll)
       window.removeEventListener('pointermove', onPointerMove)
       window.removeEventListener('mountain-active', onActive)
+      window.removeEventListener('mountain-jump', onJump)
       document.removeEventListener('visibilitychange', onVisibility)
+      document.removeEventListener('fullscreenchange', onVisibility)
+      dialogs.disconnect()
       S.traverse((object) => {
         if (
           object instanceof THREE.Mesh ||

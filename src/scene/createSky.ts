@@ -20,12 +20,11 @@ export function createSky(renderer: THREE.WebGLRenderer, mobile = false) {
     depthWrite: false,
     depthTest: false,
     extensions: { derivatives: true },
-    uniforms: { uNoise: { value: noise }, uTime: { value: 0 } },
+    uniforms: { uNoise: { value: noise } },
     vertexShader: `varying vec3 vDirection;
       void main(){vDirection=position;gl_Position=projectionMatrix*modelViewMatrix*vec4(position,1.);}`,
     fragmentShader: `
       uniform sampler2D uNoise;
-      uniform float uTime;
       varying vec3 vDirection;
       float noise2(vec2 p){
         vec2 cell=floor(p),f=fract(p);
@@ -43,16 +42,14 @@ export function createSky(renderer: THREE.WebGLRenderer, mobile = false) {
       }
       void main(){
         vec3 direction=normalize(vDirection);float height=max(direction.y,0.);
-        vec3 color=mix(vec3(.055,.085,.16),vec3(.003,.008,.025),smoothstep(0.,.85,height));
-        vec2 p=direction.xz/(height+.27)*3.4+vec2(uTime*.004,0.);
-        float field=clouds(p);
-        float coverage=smoothstep(.24,.59,field)*smoothstep(-.04,.14,direction.y);
-        vec3 cloudColor=mix(vec3(.055,.08,.14),vec3(.36,.44,.57),smoothstep(.32,.68,field));
-        color=mix(color,cloudColor,coverage*.94);
-        color=1.-exp(-color*1.2);
-        // Spatial dithering prevents visible 8-bit bands in dark sky gradients.
-
-        gl_FragColor=vec4(color,1.);
+        // Moonlit clouds fade into a deep blue zenith.
+        float horizon=exp(-height*6.);
+        vec3 color=mix(vec3(.009,.021,.061),vec3(.19,.265,.38),horizon);
+        vec2 p=direction.xz/(height+.32)*2.15;
+        float field=clouds(p*vec2(.78,1.45));
+        float coverage=smoothstep(.47,.73,field)*smoothstep(.01,.23,height);
+        vec3 cloud=mix(vec3(.126,.175,.263),vec3(.046,.069,.126),smoothstep(.42,.72,field));
+        gl_FragColor=vec4(mix(color,cloud,coverage*.87),coverage);
       }
     `,
   })
@@ -60,9 +57,9 @@ export function createSky(renderer: THREE.WebGLRenderer, mobile = false) {
   const sky = new THREE.Mesh(geometry, material)
   sky.frustumCulled = false
   scene.add(sky)
-  // Bake clouds once. The display pass costs two texture reads per pixel,
-  // instead of repeatedly evaluating five octaves at Retina resolution.
+  // Bake cloud color and coverage together. Only the clouds drift.
   const cubeTarget = new THREE.WebGLCubeRenderTarget(mobile ? 512 : 1024, {
+    format: THREE.RGBAFormat,
     minFilter: THREE.LinearMipmapLinearFilter,
     magFilter: THREE.LinearFilter,
     generateMipmaps: true,
@@ -74,39 +71,36 @@ export function createSky(renderer: THREE.WebGLRenderer, mobile = false) {
     side: THREE.BackSide,
     depthWrite: false,
     depthTest: false,
-    extensions: { derivatives: true },
     uniforms: {
       uSky: { value: cubeTarget.texture },
       uNoise: { value: noise },
       uTime: { value: 0 },
+      uViewport: { value: new THREE.Vector2() },
     },
     vertexShader: material.vertexShader,
     fragmentShader: `
-      uniform samplerCube uSky;uniform sampler2D uNoise;uniform float uTime;varying vec3 vDirection;
+      uniform vec2 uViewport;uniform sampler2D uNoise;uniform samplerCube uSky;uniform float uTime;varying vec3 vDirection;
       void main(){
         vec3 d=normalize(vDirection);float angle=uTime*.0025;
         vec3 cloudDirection=vec3(d.x*cos(angle)-d.z*sin(angle),d.y,d.x*sin(angle)+d.z*cos(angle));
-        vec3 color=textureCube(uSky,cloudDirection).rgb;
-        vec2 starUV=d.xz/(max(d.y,0.)+.7)*200.;
-        float random=texture2D(uNoise,(floor(starUV)+.5)/128.).r;
-        float aa=max(length(fwidth(starUV))*.6,.015);
-        float star=(1.-smoothstep(max(0.,.075-aa),.075+aa,length(fract(starUV)-.5)))*step(.993,random);
-        float clearSky=1.-smoothstep(.06,.2,color.b);
-        color+=vec3(.7,.84,1.)*star*smoothstep(.25,.6,d.y)*clearSky;
-        // Broad animated curtains, no extra render target or texture upload.
-        float ribbon=.36+sin(d.x*5.+d.z*3.+uTime*.035)*.075+sin(d.z*13.-uTime*.055)*.02;
-        float band=1.-smoothstep(.015,.11,abs(d.y-ribbon));
-        float upper=1.-smoothstep(.0,.09,abs(d.y-ribbon-.095));
-        float curtain=.55+.45*sin(d.x*32.+d.z*19.+uTime*.11);
-        float visibility=smoothstep(.06,.25,d.y)*(.65+.35*clearSky);
-        color+=(vec3(.025,.42,.28)*band*curtain+vec3(.16,.035,.25)*upper)*visibility;
-        float moonAngle=dot(d,normalize(vec3(-.3,.38,-.86)));
-        float moonHalo=smoothstep(.96,1.,moonAngle);
-        color+=vec3(.09,.14,.23)*moonHalo*moonHalo*.6;
-        float moonEdge=max(fwidth(moonAngle),.000015);
-        float moon=smoothstep(.99965-moonEdge,.99965+moonEdge,moonAngle);
-        if(moon>.001){float surface=texture2D(uNoise,d.xz*2.8).r;
-          color+=vec3(.62,.72,.83)*moon*(.65+surface*.35)*(.35+.65*clearSky);}
+        vec4 sky=textureCube(uSky,cloudDirection);
+        vec3 color=sky.rgb;
+        vec2 uv=d.xz/(1.+max(d.y,0.))*185.;
+        float seed=texture2D(uNoise,(floor(uv)+.5)/128.).r;
+        vec2 offset=fract(vec2(73.1,137.6)*seed)*.66+.17;
+        vec2 delta=fract(uv)-offset;
+        float star=exp(-dot(delta,delta)*155.)*smoothstep(.963,1.,seed);
+        color+=vec3(.66,.76,.9)*star*(1.-sky.a)*smoothstep(.08,.36,d.y);
+        color+=vec3(.036,.057,.091)*pow(max(dot(d,normalize(vec3(-.62,.38,-.69))),0.),9.);
+        // A short meteor every 22 seconds, dimmed where clouds obscure it.
+        float phase=mod(uTime+16.,22.);
+        if(phase<1.1 && uTime>0.){
+          vec2 q=gl_FragCoord.xy/uViewport;
+          float y=.82+.09*sin(floor((uTime+16.)/22.)*7.);
+          vec2 v=q-vec2(.84-phase*.36,y-phase*.19);
+          float tail=exp(-abs(v.y-v.x*.528)*750.)*exp(-max(v.x,0.)*26.);
+          color+=vec3(.54,.73,.94)*tail*step(0.,v.x)*sin(phase*2.855)*(1.-sky.a);
+        }
         float grain=fract(52.9829189*fract(dot(gl_FragCoord.xy,vec2(.06711056,.00583715))));
         color+=(grain-.5)/255.;gl_FragColor=vec4(color,1.);
       }
@@ -116,10 +110,12 @@ export function createSky(renderer: THREE.WebGLRenderer, mobile = false) {
   material.dispose()
   return {
     scene,
+    reflection: cubeTarget.texture,
     noise,
     update(camera: THREE.Camera, time: number) {
       sky.position.copy(camera.position)
       displayMaterial.uniforms.uTime.value = time
+      renderer.getDrawingBufferSize(displayMaterial.uniforms.uViewport.value)
     },
     dispose() {
       noise.dispose()

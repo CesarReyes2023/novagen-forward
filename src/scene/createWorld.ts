@@ -1,5 +1,8 @@
+import { quality } from '../preferences'
+import { atlas, places } from '../data/atlas'
 import * as THREE from 'three'
-import earthUrl from '../assets/maps/earth.svg'
+import earthUrl from '../assets/maps/black-marble-2016.jpg'
+import mobileEarthUrl from '../assets/maps/black-marble-mobile.jpg'
 import { categoryOf, ventures } from '../data/portfolio'
 import { createPlanetSurface } from './createPlanetSurface'
 import { createConnections } from './createConnections'
@@ -41,12 +44,14 @@ export function createWorld(
         vec4 a=texture2D(clouds,clamp(p+vec2(progress*.32-.12,.13),0.,1.));
         vec4 b=texture2D(clouds,clamp(vec2(1.-p.x,p.y)+vec2(-progress*.26,.0),0.,1.));
         float density=clamp(a.a+b.a,0.,1.);
-        vec3 color=mix(vec3(.2,.32,.48),vec3(.72,.85,.96),vUv.y);
+        vec3 color=mix(vec3(.07,.13,.23),vec3(.45,.61,.81),vUv.y);
+        float curl=texture2D(clouds,fract(p*1.7+vec2(progress*.31,-progress*.48))).r;
+        color*=.76+.34*curl+.18*density;
         float light=mix(.7,1.15,clamp(a.r*a.a+b.r*b.a,0.,1.));
         float launch=smoothstep(.07,.2,progress)*(1.-smoothstep(.28,.55,progress));
         float halo=1.-smoothstep(.02,.8,length((vUv-.5)*vec2(aspect,1.)));
         color=color*light+vec3(.25,.43,.55)*halo*launch;
-        gl_FragColor=vec4(color,envelope*(.9+density*.1));
+        gl_FragColor=vec4(color,envelope*(.78+.22*max(density,launch)));
       }`,
   })
   passage.add(new THREE.Mesh(veilGeometry, passageMaterial))
@@ -84,18 +89,47 @@ export function createWorld(
   const textureReady = new Promise<void>((resolve) => {
     finishTexture = resolve
   })
-  const texture = new THREE.TextureLoader().load(
-    earthUrl,
-    () => {
-      finishTexture()
-      onTextureReady()
+  // Upload the small atlas first. Defer the larger one until the ascent.
+  let disposed = false
+  let requested = false
+  let baseReady = false
+  const loader = new THREE.ImageLoader()
+  const texture = new THREE.Texture()
+  function display(image: HTMLImageElement) {
+    if (disposed) return
+    texture.image = image
+    texture.needsUpdate = true
+    finishTexture()
+    onTextureReady()
+  }
+  loader.load(
+    mobileEarthUrl,
+    (image) => {
+      baseReady = true
+      display(image)
     },
     undefined,
-    finishTexture,
+    () => {
+      baseReady = true
+      finishTexture()
+    },
   )
-  // The atlas is sampled as a land/coast mask by the surface shader.
+  function sharpen() {
+    if (
+      requested ||
+      !baseReady ||
+      disposed ||
+      quality === 'eco' ||
+      (innerWidth < 860 && quality !== '4k')
+    )
+      return
+    requested = true
+    loader.load(earthUrl, display)
+  }
+  // NASA Earth Observatory, Black Marble 2016. The shader grades display RGB.
+  // https://science.nasa.gov/earth/earth-observatory/earth-at-night/maps/
   texture.encoding = THREE.LinearEncoding
-  const sphere = new THREE.SphereGeometry(2.4, 96, 64)
+  const sphere = new THREE.SphereGeometry(2.4, 160, 96)
   const planet = createPlanetSurface(sphere, texture, noiseTexture)
   globe.add(planet.surface, planet.clouds)
   tilt.add(planet.atmosphere)
@@ -131,6 +165,10 @@ export function createWorld(
   sunrise.position.set(-2.0, 1.35, -1.4)
   sunrise.scale.setScalar(3.4)
   tilt.add(sunrise)
+  const coreMaterial = sunriseMaterial.clone()
+  coreMaterial.color.set(0xfff3d8)
+  const core = new THREE.Sprite(coreMaterial)
+  tilt.add(core)
   const starGeometry = new THREE.BufferGeometry()
   const starPositions = new Float32Array(540 * 3)
   let seed = 71
@@ -166,16 +204,7 @@ export function createWorld(
   const satellite = new THREE.Mesh(pinGeometry, satelliteMaterial)
   satellite.scale.setScalar(1.7)
   orbit.add(satellite)
-  const locations = [
-    [-89.2, 13.7],
-    [-99.1, 19.4],
-    [-90.5, 14.6],
-    [-87.2, 14.1],
-    [-74.1, 4.7],
-    [-0.2, 5.6],
-  ]
-  const projects = [[0, 1, 4], [1], [1], [1], [1], [5]]
-  const pins = locations.map(([lon, lat]) => {
+  const pins = places.map(({ lon, lat }) => {
     const a = THREE.MathUtils.degToRad(lon),
       b = THREE.MathUtils.degToRad(lat)
     const pin = new THREE.Mesh(
@@ -236,6 +265,9 @@ export function createWorld(
     globe.add(halo)
     return halo
   })
+  let zoom = 1
+  const projected = new THREE.Vector3()
+  const center = new THREE.Vector3()
   let elapsed = 0
   let longitude = (-10 * Math.PI) / 180
   return {
@@ -269,7 +301,7 @@ export function createWorld(
       }
       await textureReady
       if (cancelled()) return
-      renderer.initTexture(texture)
+      if (texture.image) renderer.initTexture(texture)
       await new Promise((resolve) => setTimeout(resolve, 0))
       if (cancelled()) return
       // compile() does not upload geometry. A tiny real render avoids a first-use
@@ -303,6 +335,7 @@ export function createWorld(
       layout: number,
       target: THREE.WebGLRenderTarget | null = null,
     ) {
+      sharpen()
       elapsed = reduced ? 0 : elapsed + dt
       const ease = THREE.MathUtils.smoothstep(progress, 0.34, 1)
       const alpha = reduced
@@ -312,6 +345,7 @@ export function createWorld(
         : THREE.MathUtils.smoothstep(progress, 0.28, 0.34)
       const mobile = width < 860
       camera.aspect = width / height
+      camera.fov = 44
       camera.updateProjectionMatrix()
       camera.position.set(
         reduced ? 0 : Math.sin(ease * Math.PI) * 0.55,
@@ -324,11 +358,17 @@ export function createWorld(
       )
       camera.lookAt(0, 0, 0)
       if (!reduced) camera.rotateZ((1 - ease) * -0.045)
-      const targetLongitude = THREE.MathUtils.degToRad(
-        active === 5 ? -89.8 : -10 + content * 7,
+      const targetLongitude = atlas.open
+        ? atlas.longitude
+        : THREE.MathUtils.degToRad(active === 5 ? -89.8 : -10 + content * 7)
+      const follow = reduced ? 1 : 1 - Math.exp(-dt * (atlas.open ? 10 : 5))
+      const delta = targetLongitude - longitude
+      longitude += Math.atan2(Math.sin(delta), Math.cos(delta)) * follow
+      tilt.rotation.x = THREE.MathUtils.lerp(
+        tilt.rotation.x,
+        atlas.open ? atlas.latitude : Math.PI / 12,
+        follow,
       )
-      longitude +=
-        (targetLongitude - longitude) * (reduced ? 1 : 1 - Math.exp(-dt * 5))
       globe.rotation.y = longitude + (reduced ? 0 : (1 - ease) * 0.7)
       globe.rotation.z = reduced ? 0 : (1 - ease) * -0.08
       // Finish the flight centered; make room only when the products arrive.
@@ -349,15 +389,57 @@ export function createWorld(
           )
         : 1
       const compactFit = Math.min(fit, 0.48)
-      tilt.scale.setScalar(mobile ? THREE.MathUtils.lerp(fit, compactFit, settle) : fit)
+      tilt.scale.setScalar(
+        mobile ? THREE.MathUtils.lerp(fit, compactFit, settle) : fit,
+      )
+      if (atlas.open) {
+        const box = atlas.bounds
+        zoom = THREE.MathUtils.lerp(zoom, atlas.zoom, follow)
+        tilt.position.set(0, 0, 0)
+        tilt.scale.setScalar(1)
+        // Fit the sphere to the available interaction area, leaving the card clear.
+        const distance = 10
+        const diameter = Math.max(
+          1,
+          Math.min(box.width, box.height) * 0.77 * zoom,
+        )
+        camera.position.set(0, 0, distance)
+        camera.fov = THREE.MathUtils.radToDeg(
+          2 *
+            Math.atan(
+              (2.4 * height) /
+                (diameter * Math.sqrt(distance * distance - 2.4 * 2.4)),
+            ),
+        )
+        camera.updateProjectionMatrix()
+        camera.projectionMatrix.elements[8] =
+          1 - (2 * box.left + box.width) / width
+        camera.projectionMatrix.elements[9] =
+          (2 * box.top + box.height) / height - 1
+        camera.projectionMatrixInverse.copy(camera.projectionMatrix).invert()
+        camera.updateMatrixWorld()
+        tilt.updateMatrixWorld(true)
+        center.setFromMatrixPosition(tilt.matrixWorld)
+      } else zoom = 1
       planet.update(elapsed, alpha)
-      glowMaterial.opacity = alpha * 0.65
-      sunriseMaterial.opacity = alpha * (0.65 + 0.2 * Math.sin(elapsed * 0.15))
+      glowMaterial.opacity = alpha * 0.32
+      // A warm solar limb emerges as the camera clears the cloud layer.
+      const rising = reduced
+        ? 1
+        : THREE.MathUtils.smoothstep(progress, 0.55, 0.99)
+      const radius = 2.19 + 0.48 * rising
+      sunrise.position.set(-radius * 0.83, radius * 0.558, -1.05)
+      core.position.copy(sunrise.position)
+      core.scale.setScalar(0.38)
+      const flare = atlas.open ? 0.22 : 1
+      coreMaterial.opacity = alpha * rising * flare * 0.97
+      sunriseMaterial.opacity = alpha * (0.2 + 0.54 * rising) * flare
+      sunrise.scale.setScalar(2.1 + rising * 1.35)
       const detailReveal = reduced
         ? alpha
         : THREE.MathUtils.smoothstep(progress, 0.72, 0.96)
-      gridMaterial.opacity = detailReveal * 0.07
-      orbitMaterial.opacity = detailReveal * 0.32
+      gridMaterial.opacity = detailReveal * 0.018
+      orbitMaterial.opacity = detailReveal * 0.16
       connectionColor.set(
         active < 0 ? '#78d9ff' : categoryOf(ventures[active].categoryId).color,
       )
@@ -374,16 +456,33 @@ export function createWorld(
         Math.sin(elapsed * 0.23) * 2.95,
       )
       pins.forEach((pin, i) => {
-        const on = active < 0 || projects[i].includes(active)
+        if (atlas.open) {
+          projected.setFromMatrixPosition(pin.matrixWorld)
+          const mark = atlas.markers[i]
+          mark.visible =
+            projected.z - center.z > (2.4 * 2.4) / camera.position.z
+          projected.project(camera)
+          mark.x = ((1 + projected.x) * width) / 2
+          mark.y = ((1 - projected.y) * height) / 2
+        }
+        const on = atlas.open
+          ? atlas.selected < 0 || atlas.selected === i
+          : active < 0 || places[i].ids.includes(ventures[active].id)
         pin.material.opacity = detailReveal * (on ? 1 : 0.2)
+        const selected = atlas.open && atlas.selected === i
         pin.material.color.set(
-          active < 0
-            ? '#bcefff'
-            : categoryOf(ventures[active].categoryId).color,
+          selected
+            ? '#c5ff38'
+            : active < 0
+              ? '#bcefff'
+              : categoryOf(ventures[active].categoryId).color,
         )
-        pin.scale.setScalar(on ? 1.6 : 1)
+        pin.scale.setScalar(
+          selected ? 3.2 : atlas.open && on ? 2.4 : on ? 1.6 : 1,
+        )
         halos[i].material.color.copy(pin.material.color)
-        halos[i].material.opacity = detailReveal * (on ? 0.6 : 0.1)
+        halos[i].material.opacity =
+          detailReveal * (selected ? 1 : on ? 0.6 : 0.1)
         halos[i].scale.setScalar(1 + 0.12 * Math.sin(elapsed * 1.6 + i))
       })
       veilMaterial.opacity = reduced
@@ -413,6 +512,7 @@ export function createWorld(
       }
     },
     dispose() {
+      disposed = true
       texture.dispose()
       sphere.dispose()
       planet.dispose()
@@ -420,6 +520,7 @@ export function createWorld(
       glowTexture.dispose()
       glowMaterial.dispose()
       sunriseMaterial.dispose()
+      coreMaterial.dispose()
       pinGeometry.dispose()
       pins.forEach((pin) => pin.material.dispose())
       veilGeometry.dispose()

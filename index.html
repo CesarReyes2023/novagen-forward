@@ -3,21 +3,46 @@
   <head>
     <meta charset="UTF-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-    <meta name="theme-color" content="#020203" />
+    <meta name="theme-color" content="#0a101a" />
+    <link
+      rel="preload"
+      as="image"
+      media="(max-width: 860px)"
+      href="/mountain-preview-mobile.webp"
+      fetchpriority="high"
+    />
+    <link
+      rel="preload"
+      as="image"
+      media="(width > 860px)"
+      href="/mountain-preview.webp"
+      fetchpriority="high"
+    />
     <link rel="icon" type="image/svg+xml" href="/favicon.svg" />
     <meta property="og:type" content="website" />
     <meta property="og:site_name" content="NovaGen Forward" />
-    <meta property="og:title" content="NovaGen Forward — Built for the Global Majority" />
-    <meta property="og:description" content="Technology, data and applied AI. Practical tools for governments, businesses and communities." />
-    <meta property="og:image" content="https://novagenf.ai/social-preview.png" />
-    <meta property="og:image:width" content="1200" />
-    <meta property="og:image:height" content="630" />
-    <meta property="og:image:alt" content="NovaGen Forward — Built for the Global Majority, above a snowy mountain at night." />
+    <meta property="og:title" content="NovaGen Forward" />
+    <meta
+      property="og:description"
+      content="Technology, data and applied AI for the Global Majority. Explore the products we co-design with communities, businesses and governments."
+    />
+    <meta property="og:image" content="/social-preview.png" />
+    <meta
+      property="og:image:alt"
+      content="NovaGen Forward — built for the Global Majority"
+    />
     <meta name="twitter:card" content="summary_large_image" />
-    <title>NovaGen Forward — Built for the Global Majority</title>
+    <link
+      rel="preload"
+      href="/node_modules/@fontsource-variable/orbitron/files/orbitron-latin-wght-normal.woff2"
+      as="font"
+      type="font/woff2"
+      crossorigin
+    />
+    <title>NovaGen Forward | Technology for the Global Majority</title>
     <meta
       name="description"
-      content="NovaGen Forward is an innovation tech lab turning public and institutional data into practical tools through civic technology, software and applied AI."
+      content="Technology, data and applied AI for the Global Majority. Explore the products we co-design with communities, businesses and governments."
     />
   </head>
   <body>
@@ -29,9 +54,17 @@
         />
         <img src="/mountain-preview.webp" alt="" fetchpriority="high" />
       </picture>
-      <div class="preview-clouds"></div>
     </div>
     <div id="root"></div>
+    <noscript
+      ><p style="padding: 2rem; color: white; background: #07111f">
+        NovaGen Forward — technology, data and applied AI for the Global
+        Majority. Enable JavaScript to explore our portfolio, or contact
+        <a style="color: #9bd6f7" href="mailto:Assistant.1@novagenf.ai"
+          >Assistant.1@novagenf.ai</a
+        >.
+      </p></noscript
+    >
     <script type="module" src="/src/main.tsx"></script>
   </body>
 </html>

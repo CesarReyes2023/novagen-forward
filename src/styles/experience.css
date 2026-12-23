@@ -1,0 +1,579 @@
+/* Journey and reflections */
+.journey-rail {
+  position: fixed;
+  right: 12px;
+  top: 32vh;
+  width: 2px;
+  height: 36vh;
+  background: #a2d6ff22;
+  z-index: 3;
+  pointer-events: none;
+}
+.journey-rail div {
+  height: 100%;
+  transform-origin: top;
+  background: linear-gradient(#5f9ac6, #c5eeff);
+  box-shadow: 0 0 9px #75ceff70;
+}
+.area-icon {
+  color: color-mix(in srgb, var(--c) 70%, white);
+  display: block;
+}
+@media (hover: hover) and (pointer: fine) and (prefers-reduced-motion: no-preference) {
+  html:not([data-quality='eco'])
+    :is(.glass, .hero-manifesto, .footer-panel)::after {
+    content: '';
+    position: absolute;
+    inset: 0;
+    pointer-events: none;
+    border-radius: inherit;
+    background: radial-gradient(
+      360px circle at var(--spot-x, 50%) var(--spot-y, 0%),
+      #8bd6ff12,
+      transparent 95%
+    );
+    opacity: 0;
+    transition: opacity 0.28s;
+  }
+  html:not([data-quality='eco'])
+    :is(.glass, .hero-manifesto, .footer-panel):hover::after {
+    opacity: 1;
+  }
+  .glass {
+    transition:
+      border-color 0.25s,
+      opacity 0.55s,
+      transform 0.55s;
+  }
+  .glass:hover {
+    border-color: #91d6ff60;
+  }
+  .area-icon {
+    transition: transform 0.24s;
+  }
+  .focus > div:hover .area-icon {
+    transform: translateY(-3px);
+  }
+  button:active {
+    translate: 0 1px;
+  }
+}
+@media (prefers-reduced-motion: no-preference) {
+  html:not([data-quality='eco'])
+    .visible
+    :is(.focus > div, .methods article, .case-grid > div, .model li) {
+    animation: enter-item 0.55s var(--entry-delay, 0ms) both;
+  }
+  .visible :is(.focus, .methods, .case-grid, .model) > :nth-child(2) {
+    --entry-delay: 70ms;
+  }
+  .visible :is(.focus, .methods, .case-grid, .model) > :nth-child(3) {
+    --entry-delay: 140ms;
+  }
+  .visible :is(.focus, .methods, .model) > :nth-child(4) {
+    --entry-delay: 210ms;
+  }
+  .visible .focus > :nth-child(5) {
+    --entry-delay: 280ms;
+  }
+  .visible .focus > :nth-child(6) {
+    --entry-delay: 350ms;
+  }
+}
+@keyframes enter-item {
+  from {
+    opacity: 0;
+    transform: translateY(12px);
+  }
+  to {
+    opacity: 1;
+    transform: none;
+  }
+}
+/* Controls */
+button.settings-launch,
+.prefs button,
+.atlas button,
+.choice button,
+.studio-links a {
+  min-height: 44px;
+  min-width: 44px;
+  padding: 10px 14px;
+  cursor: pointer;
+  border: 1px solid var(--panel-edge);
+  background: #abdfff09;
+  color: var(--fg);
+  border-radius: 10px;
+  font: inherit;
+  font-size: 12px;
+  text-decoration: none;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
+  transition:
+    background-color 0.18s,
+    border-color 0.18s,
+    color 0.18s;
+}
+button.settings-launch {
+  padding: 0;
+  color: var(--blue);
+}
+:is(.prefs, .atlas, .choice) button:is(:hover, [aria-pressed='true']),
+button.settings-launch:hover,
+.studio-links a:hover,
+.contact-form button:first-child {
+  border-color: #9bd6f796;
+  background-color: #8acfff20;
+  color: #c7eeff;
+}
+html:has(dialog[open]) {
+  overflow: hidden;
+}
+dialog {
+  color: var(--fg);
+  background: transparent;
+  padding: 0;
+  border: none;
+}
+.prefs {
+  width: min(440px, 94vw);
+  max-height: 90dvh;
+  overflow: auto;
+  border-radius: 16px;
+}
+.prefs::backdrop {
+  background: #010611ac;
+}
+.prefs .site-panel {
+  padding: clamp(18px, 4vw, 30px);
+  background: linear-gradient(135deg, #142a41, #060f1e);
+}
+.toolbar,
+.choice,
+.studio-links,
+.countries {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  flex-wrap: wrap;
+}
+.toolbar {
+  justify-content: space-between;
+}
+.toolbar h2 {
+  font-size: clamp(16px, 2vw, 22px);
+  margin: 0;
+  font-weight: 500;
+}
+.toolbar > button:first-of-type:last-child {
+  font-size: 18px;
+}
+.prefs .toolbar:last-of-type {
+  margin-top: 24px;
+  border-top: 1px solid var(--line);
+  padding-top: 18px;
+  font-size: 14px;
+}
+.prefs p,
+.prefs small {
+  font-size: 13px;
+  color: var(--mut);
+  margin: 20px 0 10px;
+  display: block;
+}
+.prefs small {
+  font-size: 11px;
+  line-height: 1.7;
+}
+.prefs .choice button {
+  flex: 1 auto;
+}
+.prefs button[aria-pressed='true'],
+.choice button[aria-pressed='true'],
+.atlas button[aria-pressed='true'] {
+  background: #bde8ff;
+  color: #091827;
+}
+.site-header .motion-slot {
+  margin-left: 0;
+}
+@media (max-width: 940px) {
+  button.settings-launch {
+    margin-left: auto;
+  }
+}
+@media (min-width: 941px) and (max-width: 1130px) {
+  .site-header {
+    gap: 6px;
+    padding-inline: 12px;
+  }
+  .site-header > nav {
+    gap: 0;
+  }
+  .site-header nav a {
+    font-size: 10px;
+    padding: 0 9px;
+  }
+  .site-header .brand {
+    font-size: 12px;
+  }
+}
+@media (max-width: 620px) {
+  .journey-rail {
+    right: 4px;
+  }
+  .site-header {
+    gap: 5px;
+    padding-inline: 8px;
+  }
+  .menu-label {
+    display: none;
+  }
+  .mobile-navigation summary {
+    padding: 0;
+    width: 44px;
+  }
+  .site-header .brand {
+    font-size: 10px;
+    letter-spacing: 0.02em;
+  }
+}
+@media (max-width: 390px) {
+  .site-header .novagen-emblem {
+    width: 30px;
+    height: 30px;
+  }
+  .site-header .brand {
+    font-size: 9px;
+  }
+  .site-header:has(.motion-slot button) .brand span {
+    max-width: 66px;
+    white-space: normal;
+  }
+}
+/* Studio */
+.studio-links {
+  margin: 0 0 40px;
+}
+.studio-links a {
+  color: #cfeaff;
+  background: #091728ea;
+}
+.studio {
+  display: grid;
+  gap: clamp(24px, 4vw, 56px);
+  grid-template-columns: minmax(0, 1fr);
+}
+.impact-metrics,
+.methods,
+.case-grid,
+.contact-form {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 22px;
+}
+.impact-metrics,
+.case-grid {
+  margin: 28px 0;
+}
+.impact-metrics > div,
+.methods article,
+.case-grid > div {
+  padding: 22px 0 0;
+  border-top: 1px solid var(--panel-edge);
+}
+.impact-metrics strong {
+  display: block;
+  color: #bde8ff;
+  font-size: clamp(30px, 5vw, 64px);
+  line-height: 1.25;
+  font-weight: 400;
+  letter-spacing: -0.045em;
+  font-variant-numeric: tabular-nums;
+}
+.impact-metrics span,
+.studio p:not(.eye),
+.contact-form small,
+.contact-form span {
+  color: var(--mut);
+  font-size: 14px;
+  line-height: 1.8;
+}
+.studio h3 {
+  font-size: clamp(17px, 1.7vw, 22px);
+  font-weight: 500;
+  margin: 10px 0;
+}
+.studio small {
+  color: var(--blue);
+  font-size: 11px;
+  text-transform: uppercase;
+  letter-spacing: 0.11em;
+}
+.methods {
+  gap: 28px 40px;
+}
+.methods p {
+  margin-bottom: 0;
+}
+.case-grid {
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+}
+.studio .action-link,
+.atlas-launch {
+  font-family: inherit;
+  cursor: pointer;
+  min-height: 46px;
+}
+.contact-form {
+  margin: 32px 0 12px;
+  padding-top: 26px;
+  border-top: 1px solid var(--line);
+  gap: 16px;
+}
+.contact-form label {
+  display: grid;
+  gap: 8px;
+  color: #d6ecff;
+  font-size: 13px;
+}
+.contact-form :is(input, textarea) {
+  width: 100%;
+  min-width: 0;
+  padding: 14px;
+  border-radius: 9px;
+  border: 1px solid var(--panel-edge);
+  color: var(--fg);
+  background: #020b1677;
+  font: 16px/1.55 system-ui;
+  resize: vertical;
+}
+.contact-form :is(input, textarea):focus-visible {
+  outline: 2px solid var(--blue);
+  outline-offset: 2px;
+}
+.contact-form > :nth-child(n + 3) {
+  grid-column: 1/-1;
+}
+.contact-form small,
+.contact-form span {
+  font-size: 12px;
+}
+.atlas-launch {
+  margin-top: 26px;
+}
+@media (max-width: 860px) {
+  .case-grid,
+  .methods,
+  .contact-form {
+    grid-template-columns: 1fr;
+  }
+}
+@media (max-width: 580px) {
+  .impact-metrics {
+    grid-template-columns: 1fr;
+  }
+  .impact-metrics strong {
+    font-size: 38px;
+  }
+}
+/* The modal and the journey share the existing WebGL canvas. */
+body:has(.atlas[open]) #root > :not(#gl, .atlas) {
+  visibility: hidden;
+}
+.atlas[open] {
+  visibility: visible;
+  position: fixed;
+  inset: 0;
+  margin: 0;
+  width: 100%;
+  height: 100dvh;
+  max-width: none;
+  max-height: none;
+  display: flex;
+  flex-direction: column;
+  padding: clamp(16px, 3vw, 44px);
+  overflow: hidden;
+}
+.atlas::backdrop {
+  background: transparent;
+}
+.atlas .toolbar {
+  flex: none;
+  background: #040d1cbb;
+  padding: 6px 12px;
+  border-radius: 12px;
+}
+.atlas-body {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) clamp(320px, 30vw, 435px);
+  gap: 16px;
+  flex: 1;
+  min-height: 0;
+  padding-block: 12px;
+}
+.planet-stage {
+  position: relative;
+  touch-action: none;
+  cursor: grab;
+  user-select: none;
+  min-height: 0;
+}
+.planet-stage:active {
+  cursor: grabbing;
+}
+.atlas-hint,
+.atlas-fallback {
+  text-align: center;
+  font-size: 12px;
+  color: #d7edff;
+  letter-spacing: 0.04em;
+}
+.atlas-hint {
+  position: absolute;
+  bottom: 0;
+  width: 100%;
+  text-shadow: 0 1px 5px black;
+}
+html[data-scene-ready='true'] .atlas-fallback {
+  display: none;
+}
+.atlas-info {
+  align-self: center;
+  max-height: 100%;
+  overflow-y: auto;
+  padding: 22px;
+  background: linear-gradient(140deg, #112841f7, #07111ff7);
+}
+.atlas-info .choice {
+  justify-content: space-between;
+}
+.countries {
+  margin: 18px 0;
+  padding-block: 18px;
+  border-block: 1px solid var(--line);
+}
+.country-note h3 {
+  margin: 0;
+  font-weight: 500;
+}
+.country-note p {
+  font-size: 14px;
+  color: var(--mut);
+}
+.country-note button {
+  margin: 4px 4px 0 0;
+  text-align: left;
+}
+@media (max-width: 760px) and (orientation: portrait) {
+  .atlas-body {
+    grid-template-columns: minmax(0, 1fr);
+    grid-template-rows: minmax(0, 1fr) minmax(0, 44%);
+    gap: 6px;
+  }
+  .atlas-info {
+    align-self: stretch;
+    padding: 14px;
+  }
+  .countries {
+    margin: 10px 0;
+    padding-block: 10px;
+  }
+  .atlas button {
+    font-size: 11px;
+    padding: 7px 10px;
+  }
+  .atlas-hint {
+    font-size: 10px;
+    margin: 0;
+  }
+}
+@media (max-height: 520px) and (orientation: landscape) {
+  .atlas[open] {
+    padding: 6px 12px;
+  }
+  .atlas-body {
+    grid-template-columns: minmax(0, 1fr) 44%;
+    gap: 4px;
+  }
+  .atlas-info {
+    padding: 12px;
+  }
+  .atlas-hint {
+    font-size: 10px;
+    margin: 0;
+  }
+}
+:lang(es) :is(h1, h2, h3, h4, .glass, .footer-panel) {
+  overflow-wrap: anywhere;
+}
+:lang(es) .hero h1 {
+  font-size: clamp(32px, 5.4vw, 84px);
+}
+:lang(es) .hero-manifesto p {
+  font-size: 15px;
+}
+:lang(es) .featured-copy .eye {
+  flex-wrap: wrap;
+}
+:lang(es) .portfolio-proof span {
+  overflow-wrap: anywhere;
+}
+
+button.journey-skip {
+  cursor: pointer;
+  margin-inline: 6px;
+  font-family: inherit;
+  min-height: 44px;
+  text-transform: uppercase;
+}
+.studio .action-link {
+  color: #081626;
+  background: #bde8ff;
+  border: 1px solid #bde8ff;
+  padding: 12px 18px;
+}
+.studio .action-link:hover {
+  background: #e1f4ff;
+}
+.country-select {
+  display: none;
+}
+@media (max-width: 760px), (max-height: 600px) {
+  .atlas-info .countries {
+    display: none;
+  }
+  .country-select {
+    display: block;
+    width: 100%;
+    font-family: inherit;
+    font-size: 13px;
+    border: 1px solid var(--panel-edge);
+    color: #c9eeff;
+    background: #0e2235;
+    border-radius: 8px;
+    min-height: 44px;
+    margin: 10px 0;
+    padding: 8px;
+  }
+  .country-note h3 {
+    display: none;
+  }
+  .country-note p {
+    font-size: 13px;
+    margin: 10px 0;
+  }
+}
+@media (max-width: 520px) {
+  .summit-arrival > span {
+    padding: 18px 6px;
+  }
+  .summit-arrival .journey-skip {
+    padding-inline: 9px;
+    font-size: 10px;
+    gap: 6px;
+    letter-spacing: 0.02em;
+  }
+}

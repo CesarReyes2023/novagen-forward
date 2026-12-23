@@ -3,7 +3,7 @@ export async function buildTerrain(
   mob0: boolean,
   pause: () => Promise<void> = async () => {},
 ) {
-  const N = mob0 ? 144 : 320
+  const N = mob0 ? 192 : 448
   const hash = (x: number, y: number) => {
     const h = Math.sin(x * 127.1 + y * 311.7) * 43758.5453
     return h - Math.floor(h)
@@ -56,20 +56,29 @@ export async function buildTerrain(
     G = N + 1,
     hf = new Float32Array(G * G)
   function hAt(x: number, z: number) {
-    const wx = x + (fbm(x * 0.07 + 3, z * 0.07, 3) - 0.5) * 7,
-      wz = z + (fbm(x * 0.07, z * 0.07 + 7, 3) - 0.5) * 7,
+    const wx = x + (fbm(x * 0.07 + 3, z * 0.07, 3) - 0.5) * 4.4,
+      wz = z + (fbm(x * 0.07, z * 0.07 + 7, 3) - 0.5) * 4.4,
       rw = Math.hypot(wx, wz)
-    const cone = Math.pow(Math.max(0, 1 - rw / 24), 1.45),
-      ar =
-        1 +
-        0.3 *
-          sm(1.8, 9, rw) *
-          Math.sin(Math.atan2(wz, wx) * 5 + fbm(wx * 0.1, wz * 0.1, 3) * 6) +
-        0.12 * sm(2, 10, Math.hypot(x, z)) * Math.sin(Math.atan2(z, x) * 9 + 2)
+    // Long rock ribs radiate from the summit. Narrow gullies widen downhill.
+    // A long, broken western shoulder and a steeper east face.
+    const crest = Math.hypot(wx * (wx < 0 ? 0.78 : 1.08), wz + wx * 0.28)
+    const cone = Math.pow(Math.max(0, 1 - crest / 26), 1.26)
+    const bearing = Math.atan2(wz, wx)
+    const channel = bearing + 0.08 * Math.sin(rw * 0.42 + bearing * 3)
+    const ribs = ridge(
+      Math.cos(channel) * 5 + rw * 0.045,
+      Math.sin(channel) * 5 + rw * 0.08,
+      4,
+    )
+    const spur =
+      Math.cos(bearing * 3 + 0.55) * 0.14 + Math.sin(bearing * 5) * 0.08
     const m =
-      13 * cone * ar +
-      ridge(wx * 0.16, wz * 0.16, 6) * 5.5 * Math.pow(cone, 0.55) +
-      1.3 * Math.pow(cone, 6)
+      15 * cone * (1 + sm(0, 8, rw) * spur) +
+      (ribs - 0.38) * 4.2 * sm(1.2, 7, rw) * cone +
+      ridge(wx * 0.27, wz * 0.27, 5) *
+        (1.25 + sm(0, 5, rw)) *
+        Math.pow(cone, 0.65) +
+      1.15 * Math.pow(cone, 9)
     const r = Math.hypot(x, z),
       front = sm(12, 34, z) * (1 - sm(25, 55, Math.abs(x))),
       far = sm(15, 36, r) * (1 - 0.92 * front)
@@ -158,7 +167,7 @@ export async function buildTerrain(
           o = hs(x + sdx * d, z + sdz * d) - (y + slope * d)
         if (o > oc) oc = o
       }
-      aSh[k] = 1 - sm(0, 3.2, oc)
+      aSh[k] = 1 - sm(0, 1.45, oc)
       let av = 0
       const o5 = 5
       for (let a = -1; a <= 1; a++)
@@ -172,7 +181,7 @@ export async function buildTerrain(
       aAo[k] = Math.max(0.35, Math.min(1, 1 - (av / 8 - y) * 0.3))
     }
   }
-  for (let pass = 0; pass < 3; pass++) {
+  for (let pass = 0; pass < 1; pass++) {
     const t = aSh.slice()
     for (let j = 1; j < N; j++)
       for (let i = 1; i < N; i++) {

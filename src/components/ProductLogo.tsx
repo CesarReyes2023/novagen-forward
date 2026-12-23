@@ -1,4 +1,4 @@
-﻿import { useId } from 'react'
+import { useId } from 'react'
 
 // Keep the original artwork. These SVG display filters make its paper background
 // transparent and lift dark lettering for this site's dark surface.
@@ -7,7 +7,6 @@ const bounds: Record<string, string> = {
   gobdata: '35 30 520 548',
   clarifii: '30 32 335 96',
   scammyai: '8 20 465 95',
-  taasky: '16 17 525 108',
   'taxconnect-ghana': '85 120 440 140',
 }
 const dimensions: Record<string, [number, number]> = {
@@ -15,12 +14,31 @@ const dimensions: Record<string, [number, number]> = {
   gobdata: [600, 600],
   clarifii: [400, 160],
   scammyai: [520, 150],
-  taasky: [570, 150],
   'taxconnect-ghana': [600, 400],
 }
 
-export default function ProductLogo({ id, src }: { id: string; src: string }) {
+export default function ProductLogo({
+  id,
+  src,
+}: {
+  id: string
+  src: string | null
+}) {
   const filterId = `product-logo-${useId().replace(/:/g, '')}`
+  if (src === null) {
+    return (
+      <svg
+        className="product__artwork"
+        viewBox="0 0 600 110"
+        aria-hidden="true"
+        focusable="false"
+      >
+        <text x="10" y="78" fill="#C6FF3D" fontWeight="700" fontSize="68">
+          » Forward AI
+        </text>
+      </svg>
+    )
+  }
   const observatorio = id === 'observatorio-ciudadano'
   const [width, height] = dimensions[id]
   const [x, y, cropWidth, cropHeight] = bounds[id].split(' ').map(Number)
@@ -57,7 +75,7 @@ export default function ProductLogo({ id, src }: { id: string; src: string }) {
               />
               <feColorMatrix
                 in="SourceGraphic"
-                values={`1 0 0 0 0  0 1 0 0 0  0 0 1 0 0  ${id === 'taasky' ? '5 -5 0 0 -0.4' : '-5 5 0 0 -0.2'}`}
+                values="1 0 0 0 0  0 1 0 0 0  0 0 1 0 0  -5 5 0 0 -0.2"
                 result="lightLettering"
               />
               <feComposite

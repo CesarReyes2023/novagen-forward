@@ -1,0 +1,18 @@
+.scene-status {
+  position: fixed;
+  z-index: 4;
+  right: 20px;
+  bottom: 20px;
+  max-width: min(330px, calc(100vw - 40px));
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px 14px;
+  padding: 10px 14px;
+  border: 1px solid var(--line);
+  border-radius: 12px;
+  box-shadow: var(--panel-shadow);
+  background: #07111ff5;
+  color: var(--mut);
+  font-size: 12px;
+}

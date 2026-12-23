@@ -51,7 +51,7 @@ export function createClouds(
     uniforms: {
       map: { value: texture },
       time: { value: 0 },
-      strength: { value: mobile ? 0.62 : 0.7 },
+      strength: { value: mobile ? 0.36 : 0.42 },
     },
     vertexShader: `attribute vec3 center;attribute vec2 cloudSize;attribute float phase;
       uniform float time;varying vec2 vUv;varying float vFade;
@@ -68,7 +68,7 @@ export function createClouds(
     fragmentShader: `uniform sampler2D map;uniform float strength,time;varying vec2 vUv;varying float vFade;
       void main(){vec2 uv=vUv;uv.x+=sin(uv.y*5.+time*.07)*.018;vec4 cloud=texture2D(map,clamp(uv,0.,1.));float alpha=cloud.a*strength*vFade;
         if(alpha<.008)discard;
-        vec3 color=cloud.rgb*mix(vec3(.32,.45,.63),vec3(.83,.92,1.),smoothstep(.1,.9,vUv.y));
+        vec3 color=cloud.rgb*mix(vec3(.21,.31,.47),vec3(.49,.62,.78),smoothstep(.1,.9,vUv.y));
         gl_FragColor=vec4(color,alpha);
       }`,
   })

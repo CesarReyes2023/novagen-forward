@@ -1,0 +1,342 @@
+/* Visual refinement, preserving the mountain and planetary journey. */
+:root {
+  --mut: #b4c2d2;
+  --line: rgba(190, 215, 240, 0.18);
+  --panel-radius: 16px;
+  --panel-edge: rgba(161, 208, 243, 0.21);
+  --panel-fill: linear-gradient(132deg, #102439ed, #081525f2 47%, #060f1df5);
+  --panel-shadow: inset 0 1px #dbf5ff0d, 0 18px 50px #01071236;
+}
+html {
+  scroll-padding-top: 110px;
+}
+::selection {
+  color: #07111f;
+  background: #b6e4fb;
+}
+.skip-link {
+  position: fixed;
+  top: 12px;
+  left: 20px;
+  z-index: 20;
+  padding: 12px 20px;
+  background: #d7efff;
+  color: #07111f;
+  transform: translateY(-160%);
+}
+.skip-link:focus {
+  transform: none;
+}
+.hero {
+  padding-top: 160px;
+  padding-bottom: 32px;
+}
+.hero h1 {
+  max-width: 9.5em;
+  font-size: clamp(3rem, 6.7vw, 6.25rem);
+  line-height: 1.04;
+  letter-spacing: -0.045em;
+}
+.hero h1 span {
+  display: block;
+}
+.hero > p:not(.eye) {
+  max-width: 31em;
+  font-size: clamp(16px, 1.4vw, 19px);
+  line-height: 1.7;
+  margin-bottom: 30px;
+}
+.hero .hero-eyebrow {
+  max-width: 100%;
+  text-wrap: balance;
+  display: flex;
+  align-items: center;
+  gap: 14px;
+  font-size: 11px;
+}
+.hero-eyebrow::before {
+  content: '';
+  width: 26px;
+  height: 1px;
+  background: var(--blue);
+}
+.hero-actions {
+  margin: 0 0 44px;
+}
+.action-primary {
+  background: #c5e9fc;
+  color: #081626;
+  border-color: #c5e9fc;
+  padding: 14px 22px;
+  font-weight: 500;
+  backdrop-filter: none;
+}
+.action-primary:hover {
+  color: #081626;
+  background: #e0f4ff;
+}
+.action-link span {
+  font-size: 20px;
+}
+.areas {
+  gap: 14px 28px;
+  padding-top: 22px;
+  font-size: 10px;
+  letter-spacing: 0.1em;
+}
+.dot {
+  width: 7px;
+  height: 7px;
+  box-shadow: none;
+}
+.cue {
+  margin-top: 20px;
+  font-size: 9px;
+  letter-spacing: 0.17em;
+}
+.cue i {
+  height: 24px;
+}
+/* Shared surfaces keep contrast over both animated backgrounds. */
+.glass,
+.hero-manifesto,
+.portfolio-proof,
+.site-panel {
+  position: relative;
+  border: 1px solid var(--panel-edge);
+  border-radius: var(--panel-radius);
+  background: var(--panel-fill);
+  box-shadow: var(--panel-shadow);
+}
+.glass::before,
+.hero-manifesto::before,
+.portfolio-proof::before,
+.site-panel::before {
+  content: '';
+  position: absolute;
+  pointer-events: none;
+  inset: -1px 8% auto 5%;
+  height: 1px;
+  background: linear-gradient(
+    90deg,
+    transparent,
+    #a9e6ffab 14%,
+    #82caff38 52%,
+    transparent
+  );
+}
+.glass > .eye:first-child,
+.featured-copy > .eye {
+  color: #a6e0ff;
+  font-weight: 500;
+  line-height: 1.65;
+}
+.glass > .eye:first-child::before {
+  content: '';
+  display: inline-block;
+  width: 22px;
+  height: 2px;
+  vertical-align: middle;
+  margin-right: 12px;
+  background: linear-gradient(
+    90deg,
+    #a6e0ff 65%,
+    transparent 65% 76%,
+    #a6e0ff 76%
+  );
+}
+.glass:focus-within {
+  border-color: #99d9ff60;
+}
+.action-link {
+  border-radius: 9px;
+}
+.action-primary {
+  background: linear-gradient(115deg, #d9f4ff, #9dd9fa);
+  box-shadow:
+    inset 0 1px #ffffff91,
+    0 4px 18px #488bc122;
+}
+.eye {
+  font-size: 10px;
+  letter-spacing: 0.18em;
+}
+.section-number {
+  color: #8a9caf;
+  margin-right: 12px;
+  font-variant-numeric: tabular-nums;
+}
+.big {
+  font-size: clamp(30px, 3.6vw, 48px);
+  letter-spacing: -0.025em;
+  line-height: 1.14;
+  text-wrap: balance;
+}
+.lead {
+  font-size: 16px;
+  line-height: 1.75;
+}
+ol.model {
+  margin-top: 32px;
+}
+ol.model li {
+  padding-block: 23px;
+}
+ol.model li:before {
+  color: var(--blue);
+  border: 1px solid var(--panel-edge);
+  border-radius: 9px;
+  background: #9bd6f709;
+  display: grid;
+  place-items: center;
+  flex: 0 0 36px;
+  height: 36px;
+  padding: 0;
+}
+ol.model strong {
+  font-size: 18px;
+}
+ol.model p {
+  font-size: 14px;
+}
+#focus .big {
+  max-width: 18em;
+}
+.focus {
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 14px;
+  margin-top: 32px;
+  counter-reset: area;
+}
+.focus > div {
+  counter-increment: area;
+  position: relative;
+  padding: clamp(20px, 2vw, 28px);
+  border: 1px solid #a1d0f326;
+  border-radius: 12px;
+  background: linear-gradient(125deg, #a2d8ff0c, #a2d8ff02);
+  transition:
+    border-color 180ms,
+    background-color 180ms;
+}
+.focus > div::after {
+  content: '0' counter(area);
+  position: absolute;
+  top: clamp(18px, 1.8vw, 26px);
+  right: 22px;
+  color: #94aec7;
+  font-size: 10px;
+  letter-spacing: 0.14em;
+}
+@media (hover: hover) {
+  .focus > div:hover {
+    border-color: color-mix(in srgb, var(--c) 55%, #bfdfff33);
+    background-color: #9bd6f706;
+  }
+}
+.focus h3 {
+  min-height: 0;
+  margin-top: 20px;
+  font-size: 18px;
+}
+.focus p {
+  font-size: 14px;
+  line-height: 1.7;
+}
+.places {
+  gap: 10px;
+}
+.places span {
+  padding: 10px 14px;
+  border: 1px solid var(--line);
+  border-radius: 8px;
+  background: #a5d7ff06;
+  font-size: 16px;
+}
+.places .hq {
+  background: #9bd6f710;
+  border-color: #9bd6f747;
+}
+.aud {
+  gap: 8px;
+  margin-top: 20px;
+}
+.aud span {
+  border-radius: 8px;
+  font-size: 13px;
+  padding: 8px 12px;
+}
+#summit .glass {
+  background:
+    radial-gradient(ellipse at top right, #247ba22b, transparent 63%),
+    var(--panel-fill);
+}
+.summit .contact-button {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  gap: 18px;
+  padding: 18px 0;
+  font-size: clamp(17px, 2vw, 24px);
+}
+.contact-button span {
+  color: var(--blue);
+  font-size: 30px;
+}
+@media (max-width: 1100px) {
+  .focus {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+}
+@media (max-width: 860px) {
+  .hero {
+    padding-top: 34svh;
+  }
+  .hero h1 {
+    font-size: clamp(42px, 8vw, 66px);
+  }
+  .areas {
+    gap: 12px 20px;
+    font-size: 9px;
+  }
+  .hero-actions {
+    margin-bottom: 30px;
+  }
+}
+@media (max-width: 680px) {
+  .focus {
+    grid-template-columns: 1fr;
+    gap: 10px;
+  }
+  .focus > div {
+    padding: 18px;
+  }
+}
+@media (max-width: 480px) {
+  .hero .hero-eyebrow {
+    font-size: 9px;
+    letter-spacing: 0.12em;
+  }
+  .hero h1 {
+    font-size: clamp(36px, 10vw, 48px);
+  }
+  .hero > p:not(.eye) {
+    font-size: 16px;
+  }
+  .action-link {
+    font-size: 13px;
+    gap: 12px;
+  }
+
+  .focus h3 {
+    margin-top: 14px;
+  }
+  .glass {
+    padding: 28px 22px;
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  html {
+    scroll-behavior: auto;
+  }
+}
